@@ -396,7 +396,7 @@ abstract class ColumnDataDescriptor(
             val query = "SELECT ${table.idColumn} as _id, $resultName AS _result FROM ${table.name}$where$flag$filter$groupBy ORDER BY _result"
             return repo.getCursor(query,
                 if (hasConstraint)
-                    arrayOf("%${PredicateDataDescription.escapeLikeWildCards(constraint!!)}%")
+                    arrayOf("%${PredicateDataDescription.escapeLikeWildCards(constraint)}%")
                 else
                     null
             )

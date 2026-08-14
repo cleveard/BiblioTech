@@ -498,7 +498,7 @@ abstract class BookDao(private val db: BookDatabase) {
             BOOK_ID_COLUMN,
             selectedIdSubQuery,
             bookIds,
-            false)?.let {query -> queryBookIds(query)?.map { it.id } }
+            false)?.let {query -> queryBookIds(query).map { it.id } }
     }
 
     /**

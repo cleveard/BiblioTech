@@ -1,11 +1,9 @@
 
 plugins {
     id 'com.android.application'
-    id 'kotlin-android'
     id 'androidx.navigation.safeargs.kotlin'
-    id "kotlin-kapt"
     id 'kotlinx-serialization'
-    id "com.google.devtools.ksp" version "2.2.10-2.0.2"
+    id "com.google.devtools.ksp" version '2.3.6'
 }
 
 java {
@@ -29,7 +27,7 @@ android {
             keyPassword BIBLIOTECH_KEY_PASSWORD
         }
     }
-    compileSdk = 36
+    compileSdk = 37.1
     defaultConfig {
         applicationId "com.github.cleveard.BiblioTech"
         minSdkVersion 26
@@ -85,22 +83,22 @@ dependencies {
     implementation fileTree(include: ['*.jar'], dir: 'libs')
     implementation "org.jetbrains.kotlin:kotlin-stdlib:$kotlin_version"
     implementation "org.jetbrains.kotlin:kotlin-reflect:$kotlin_version"
-    implementation "org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0"
-    implementation("org.jetbrains.kotlinx:kotlinx-serialization-protobuf:1.9.0")
+    implementation "org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0"
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-protobuf:1.11.0")
 
 
     implementation "org.jetbrains.kotlinx:kotlinx-coroutines-core:$coroutine_version"
     implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:$coroutine_version"
 
-    implementation 'androidx.appcompat:appcompat:1.7.1'
-    implementation 'androidx.core:core-ktx:1.17.0'
+    implementation 'androidx.appcompat:appcompat:1.8.0'
+    implementation 'androidx.core:core-ktx:1.19.0'
     implementation 'androidx.legacy:legacy-support-v4:1.0.0'
-    implementation 'com.google.android.material:material:1.13.0'
-    implementation 'androidx.constraintlayout:constraintlayout:2.2.1'
+    implementation 'com.google.android.material:material:1.14.0'
+    implementation 'androidx.constraintlayout:constraintlayout:2.2.2'
     implementation 'androidx.lifecycle:lifecycle-extensions:2.2.0'
-    implementation 'androidx.lifecycle:lifecycle-livedata-ktx:2.10.0'
-    implementation 'androidx.fragment:fragment-ktx:1.8.9'
-    implementation 'androidx.lifecycle:lifecycle-viewmodel-ktx:2.10.0'
+    implementation 'androidx.lifecycle:lifecycle-livedata-ktx:2.11.0'
+    implementation 'androidx.fragment:fragment-ktx:1.9.0'
+    implementation 'androidx.lifecycle:lifecycle-viewmodel-ktx:2.11.0'
     implementation 'androidx.preference:preference-ktx:1.2.1'
     implementation 'androidx.security:security-crypto:1.1.0'
     implementation 'androidx.recyclerview:recyclerview:1.4.0'
@@ -138,10 +136,10 @@ dependencies {
 
     implementation project(':annotations')
     annotationProcessor project(':codegen')
-    kapt project(':codegen')
+    ksp project(':codegen')
 
-    implementation "com.google.http-client:google-http-client:2.0.2"
-    implementation "com.google.http-client:google-http-client-android:2.0.2"
+    implementation "com.google.http-client:google-http-client:2.2.0"
+    implementation "com.google.http-client:google-http-client-android:2.2.0"
     implementation "com.google.apis:google-api-services-books:v1-rev20240214-2.0.0"
     //implementation "com.google.http-client:google-api-client:1.41.0"
     //implementation "com.google.http-client:google-api-client-android:1.41.0"
@@ -150,8 +148,8 @@ dependencies {
     //implementation "com.google.http-client:google-http-client-protobuf:1.41.0"
     implementation "net.openid:appauth:0.11.1"
 
-    implementation "com.google.crypto.tink:tink-android:1.19.0"
-    implementation "androidx.datastore:datastore-preferences:1.2.0"
+    implementation "com.google.crypto.tink:tink-android:1.23.0"
+    implementation "androidx.datastore:datastore-preferences:1.2.1"
 
     implementation 'com.github.android:renderscript-intrinsics-replacement-toolkit:b6363490c3'
 }

@@ -643,7 +643,7 @@ class BooksFragment : Fragment() {
                             .setNegativeButton(
                                 R.string.no,
                                 null
-                            )   // Don't nee to do anything for No
+                            )   // Don't need to do anything for No
                     }.setPosListener {alert,  _, _ ->
                         // OK sets the result to true
                         alert.result = true
@@ -660,7 +660,7 @@ class BooksFragment : Fragment() {
                 // Make sure we start with the name selected
                 context?.getSystemService(InputMethodManager::class.java)?.also { imm ->
                     name.requestFocus()
-                    imm.showSoftInput(name, InputMethodManager.SHOW_IMPLICIT)
+                    imm.showSoftInput(name, 0)
                 }
             }
         }
