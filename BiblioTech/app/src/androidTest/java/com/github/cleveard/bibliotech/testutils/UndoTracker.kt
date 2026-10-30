@@ -75,7 +75,7 @@ class UndoTracker(
         val ops = undo?.let { dao.getOperationsAsc(undo.undoId, undo.undoId) }?.sortedWith(compareBy({ it.operationId }, { it.id }))
         assertWithMessage("Undo: %s", message).apply {
             if (expectUndo && dao.maxUndoLevels > 0) {
-                // We expect a transaction and we are recording, so undo and ops should not be null
+                // We expect a transaction, and we are recording, so undo and ops should not be null
                 that(undo).isNotNull()
                 that(ops).isNotNull()
                 undo!!
@@ -127,7 +127,7 @@ class UndoTracker(
     }
 
     /**
-     * Clear all of the undo transactions in the data base
+     * Clear all of the undo transactions in the database
      * @param message A message for assertion failures.
      */
     suspend fun clearUndo(message: String) {
@@ -155,10 +155,10 @@ class UndoTracker(
         var opCount = 0
 
         // We have some transactions, get all of the operations
-        val ops = dao.getOperationsAsc(Int.MIN_VALUE, Int.MAX_VALUE)!!.sortedWith(compareBy({ it.undoId }, { it.operationId }, { it.id }))
+        val ops = dao.getOperationsAsc(Int.MIN_VALUE, Int.MAX_VALUE).sortedWith(compareBy({ it.undoId }, { it.operationId }, { it.id }))
         // map trans to a list of Transaction
         val list = trans.map { t ->
-            // Create the ops list from the first and last position of the undo Id
+            // Create the ops list from the first and last position of the undo ID
             Transaction(t, ops.subList(
                 ops.indexOfFirst { it.undoId == t.undoId },
                 ops.indexOfLast { it.undoId == t.undoId } + 1
@@ -173,7 +173,7 @@ class UndoTracker(
             that(opCount).isEqualTo(ops.size)
             if (list.isEmpty()) {
                 // No undo transaction make sure the min and max are valid
-                // The -1 check, handles the case were undo isn't initialized yet
+                // The -1 check, handles the case where undo isn't initialized yet
                 that(dao.minUndoId).isIn(listOf(-1, dao.undoId + 1))
                 that(dao.maxUndoId).isEqualTo(dao.undoId)
             } else {

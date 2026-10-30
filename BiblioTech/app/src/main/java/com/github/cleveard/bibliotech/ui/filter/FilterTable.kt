@@ -155,12 +155,12 @@ class FilterTable(private val fragment: Fragment) {
                     return
 
                 // Setting focus, setup adapter and set it in the text view
-                // This is done in a coroutine job and we use the job
+                // This is done in a coroutine job, and we use the job
                 // to flag that the job is still active. When we lose focus
                 // we cancel the job if it is still active
                 autoCompleteJob =  booksViewModel.viewModelScope.launch {
                     // Get the cursor for the column, null means no auto complete
-                    val cursor = withContext(booksViewModel.repo.queryScope.coroutineContext) {
+                    val cursor = withContext(booksViewModel.repo.queryScope) {
                         getQuery()
                     }
 
@@ -489,7 +489,7 @@ class FilterTable(private val fragment: Fragment) {
     }
 
     /**
-     * Setup the table layout
+     * Set up the table layout
      * @param inflater Inflater for layouts in the table layout
      * @param tableLayout The table layout view
      */
@@ -535,7 +535,7 @@ class FilterTable(private val fragment: Fragment) {
 
         // Create the array of localized names used in the spinner
         val names = Array(filterColumns.size) { filterColumns[it].name }
-        // An create the column map for those name
+        // And create the column map for those name
         columnMap = Array(filterColumns.size) { filterColumns[it].column.name }
         // Finally build the column spinner ArrayAdapter
         columnAdapter = ArrayAdapter(context, android.R.layout.simple_spinner_item, names)

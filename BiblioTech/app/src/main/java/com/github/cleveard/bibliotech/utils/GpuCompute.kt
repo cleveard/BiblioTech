@@ -174,10 +174,10 @@ class GpuCompute {
         /** The RenderScript */
         private val rs = RenderScript.create(context)
 
-        /** Lock for RgbToLum */
+        /** Lock for RgbToLuminescence */
         private val lockRgbToLum = ReentrantLock()
 
-        /** Script for RgbToLum */
+        /** Script for RgbToLuminescence */
         private lateinit var scriptRgbToLum: ScriptIntrinsicColorMatrix
 
         /** Lock for YuvToRgb */

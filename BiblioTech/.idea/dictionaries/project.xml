@@ -2,6 +2,7 @@
   <dictionary name="project">
     <words>
       <w>aead</w>
+      <w>isbn</w>
     </words>
   </dictionary>
 </component>

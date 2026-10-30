@@ -9,6 +9,7 @@ import androidx.lifecycle.switchMap
 import androidx.paging.PagingSource
 import com.github.cleveard.bibliotech.R
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.asCoroutineDispatcher
@@ -312,7 +313,7 @@ class BookRepository private constructor(context: Context) {
     /**
      * Scope for doing queries
      */
-    val queryScope: CoroutineScope = CoroutineScope(db.queryExecutor.asCoroutineDispatcher())
+    val queryScope: CoroutineDispatcher = db.queryExecutor.asCoroutineDispatcher()
 
     /**
      * Object for dealing with the bits in the book flags

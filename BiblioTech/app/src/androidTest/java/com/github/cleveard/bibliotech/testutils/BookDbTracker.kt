@@ -140,14 +140,14 @@ abstract class BookDbTracker(val db: BookDatabase, seed: Long) {
      * Get a list of all authors that aren't hidden
      */
     private suspend fun getAuthors(): List<AuthorEntity> {
-        return db.getAuthorDao().get()?: emptyList()
+        return db.getAuthorDao().get()
     }
 
     /**
      * Get a list of all categories that aren't hidden
      */
     private suspend fun getCategories(): List<CategoryEntity> {
-        return db.getCategoryDao().get()?: emptyList()
+        return db.getCategoryDao().get()
     }
 
     /**
@@ -161,7 +161,7 @@ abstract class BookDbTracker(val db: BookDatabase, seed: Long) {
      * Get a list of all isbns that aren't hidden
      */
     private suspend fun getIsbns(): List<IsbnEntity> {
-        return db.getIsbnDao().get()?: emptyList()
+        return db.getIsbnDao().get()
     }
 
     /**
@@ -229,11 +229,11 @@ abstract class BookDbTracker(val db: BookDatabase, seed: Long) {
         // and count how many times each tag is in the flattened sequence. These counts should equal
         // the link counts we are tracking.
         val bookSequence = tables.bookEntities.entities
-        tables.tagEntities.checkCounts("$message: Tags", bookSequence.map { it.tags.asSequence() }.flatten()) { it.name }
-        tables.authorEntities.checkCounts("$message: Authors", bookSequence.map { it.authors.asSequence() }.flatten()) { it.name }
-        tables.categoryEntities.checkCounts("$message: Categories", bookSequence.map { it.categories.asSequence() }.flatten()) { it.category }
-        tables.isbnEntities.checkCounts("$message: Isbns", bookSequence.map { it.isbns.asSequence() }.flatten()) { it.isbn }
-        tables.seriesEntities.checkCounts("$message: Series", bookSequence.map { it.series }.filterNotNull()) { it.title }
+        tables.tagEntities.checkCounts("$message: Tags", bookSequence.flatMap { it.tags.asSequence() }) { it.name }
+        tables.authorEntities.checkCounts("$message: Authors", bookSequence.flatMap { it.authors.asSequence() }) { it.name }
+        tables.categoryEntities.checkCounts("$message: Categories", bookSequence.flatMap { it.categories.asSequence() }) { it.category }
+        tables.isbnEntities.checkCounts("$message: Isbns", bookSequence.flatMap { it.isbns.asSequence() }) { it.isbn }
+        tables.seriesEntities.checkCounts("$message: Series", bookSequence.mapNotNull { it.series }) { it.title }
     }
 
     /**
@@ -482,7 +482,7 @@ abstract class BookDbTracker(val db: BookDatabase, seed: Long) {
             }
         }
         // Count how many selected books we want to get. The smaller of count of selected books or 3
-        val selected = tables.bookEntities.entities.filter { it.book.isSelected }.count().coerceAtMost(3)
+        val selected = tables.bookEntities.entities.count { it.book.isSelected }.coerceAtMost(3)
         // Get selected books
         getValues(selected, true)
         // Fill in to 5 titles with unselected books
@@ -547,7 +547,7 @@ abstract class BookDbTracker(val db: BookDatabase, seed: Long) {
     }
 
     /**
-     * Do an undo and check that the data base is correct
+     * Do an undo and check that the database is correct
      * @param message A message for assertion errors
      * @param args Arguments to replace %s in message
      * @return True if the undo was successful
@@ -583,7 +583,7 @@ abstract class BookDbTracker(val db: BookDatabase, seed: Long) {
     }
 
     /**
-     * Do a redo and check that the data base is correct
+     * Do a redo and check that the database is correct
      * @param message A message for assertion errors
      * @param args Arguments to replace %s in message
      * @return True if the undo was successful
@@ -621,15 +621,15 @@ abstract class BookDbTracker(val db: BookDatabase, seed: Long) {
     companion object {
         /**
          * Create a BookDBTracker and add some books
-         * @param _db The database
+         * @param dbArg The database
          * @param seed A seed for the random number generator
          * @param message A message for assertion failures while adding the initial set of books
          * @param count The number of books to add initially to the database
          */
-        suspend fun addBooks(_db: BookDatabase, seed: Long, message: String, count: Int): BookDbTracker {
+        suspend fun addBooks(dbArg: BookDatabase, seed: Long, message: String, count: Int): BookDbTracker {
             // Create the tracker and override the abstract methods using implementations
             // that access the database directly
-            return object: BookDbTracker(_db, seed) {
+            return object: BookDbTracker(dbArg, seed) {
                 /** @inheritDoc */
                 override suspend fun getTag(tagId: Long): TagEntity? {
                     return db.getTagDao().get(tagId)
@@ -702,7 +702,7 @@ abstract class BookDbTracker(val db: BookDatabase, seed: Long) {
                 override val undoLevels: Int
                     get() { return db.getUndoRedoDao().maxUndoLevels }
             }.apply {
-                // Clear the any undo state in the database
+                // Clear any undo state in the database
                 if (!db.getUndoRedoDao().isRecording)
                     undoTracker.clearUndo(message)
                 // If we are adding books, then add some tags and books
@@ -806,7 +806,7 @@ abstract class BookDbTracker(val db: BookDatabase, seed: Long) {
             var result = mask.toUInt()
             var bit = 1u
             // Loop through the bits in the mask
-            while (bit > 0u && result >= bit) {
+            while (bit in 1u..result) {
                 // If the current bit is on in the mask
                 if ((result and bit) != 0u) {
                     // If the next random bit is off
@@ -1040,7 +1040,7 @@ abstract class BookDbTracker(val db: BookDatabase, seed: Long) {
         fun checkCounts(message: String, sequence: Sequence<T>, name: (T) -> String) {
             // Map to hold the entities and counts
             val counts = HashMap<T, Int>(size)
-            // Count each entities in the sequence
+            // Count each entity in the sequence
             for (e in sequence)
                 counts[e] = (counts[e]?: 0) + 1
             // Make sure each count matches the count in the table
@@ -1077,7 +1077,7 @@ abstract class BookDbTracker(val db: BookDatabase, seed: Long) {
             {entity, prev ->  prev?.let { entity.id = it.id } },
             // Determine whether two tags have the same id
             {e1, e2 -> e1.id == e2.id },
-            // Don't delete tags when the are no longer referenced
+            // Don't delete tags when they are no longer referenced
             false
         ) {
             /**
@@ -1098,7 +1098,7 @@ abstract class BookDbTracker(val db: BookDatabase, seed: Long) {
             {entity, prev ->  prev?.let { entity.id = it.id } },
             // Determine whether two authors have the same id
             {e1, e2 -> e1.id == e2.id }
-            // Do delete authors when the are no longer referenced
+            // Do delete authors when they are no longer referenced
         ) {
             /**
              * @inheritDoc
@@ -1119,7 +1119,7 @@ abstract class BookDbTracker(val db: BookDatabase, seed: Long) {
             {entity, prev ->  prev?.let { entity.id = it.id } },
             // Determine whether two categories have the same id
             {e1, e2 -> e1.id == e2.id }
-            // Do delete categories when the are no longer referenced
+            // Do delete categories when they are no longer referenced
         ) {
             /**
              * @inheritDoc

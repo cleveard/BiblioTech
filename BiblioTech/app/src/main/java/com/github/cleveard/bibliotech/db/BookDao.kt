@@ -22,7 +22,7 @@ import kotlin.collections.ArrayList
 const val BOOK_TABLE = "books"                          // Book table name
 const val BOOK_ID_COLUMN = "books_id"                   // Incrementing id
 const val VOLUME_ID_COLUMN = "books_volume_id"          // Volume id from book source site
-const val SOURCE_ID_COLUMN = "books_source_id"          // Id of the site where the book data came from
+const val SOURCE_ID_COLUMN = "books_source_id"          // ID of the site where the book data came from
 const val TITLE_COLUMN = "books_title"                  // Title
 const val SUBTITLE_COLUMN = "books_subtitle"            // Subtitle
 const val DESCRIPTION_COLUMN = "books_description"      // Description
@@ -44,7 +44,7 @@ val ALL_BOOK_COLUMNS = arrayOf(                         // Array of all book col
     VOLUME_LINK, RATING_COLUMN, BOOK_SERIES_COLUMN, SERIES_ORDER_COLUMN, DATE_ADDED_COLUMN,
     DATE_MODIFIED_COLUMN, SMALL_THUMB_COLUMN, LARGE_THUMB_COLUMN, BOOK_FLAGS)
 
-// Type convert to convert between dates in the data base, which are longs, and Date objects
+// Type convert to convert between dates in the database, which are longs, and Date objects
 class DateConverters {
     @TypeConverter
     fun fromTimestamp(value: Long?): Date? {
@@ -439,7 +439,7 @@ abstract class BookDao(private val db: BookDatabase) {
     private val thumbnails = Thumbnails()
 
     /**
-     * Add a book to the data base
+     * Add a book to the database
      * @param book The book to add
      */
     @Insert
@@ -537,7 +537,7 @@ abstract class BookDao(private val db: BookDatabase) {
     }
 
     /**
-     * Add or update a book in the data base
+     * Add or update a book in the database
      */
     @Transaction
     protected open suspend fun addOrUpdateWithUndo(book: BookAndAuthors, callback: (suspend CoroutineScope.(conflict: BookAndAuthors) -> Boolean)?): Long {

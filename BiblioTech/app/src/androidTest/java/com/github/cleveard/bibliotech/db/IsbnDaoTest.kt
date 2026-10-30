@@ -111,17 +111,17 @@ class IsbnDaoTest {
             that(isbnDao.deleteWithUndo(arrayOf(books[0].book.id), false)).isEqualTo(2)
             // Verify that the isbns were kept
             isbnList = isbnDao.get()
-            that(isbnList?.size).isEqualTo(3)
+            that(isbnList.size).isEqualTo(3)
             // Do it again and verify that nothing was deleted
             that(isbnDao.deleteWithUndo(arrayOf(books[0].book.id), false)).isEqualTo(0)
             // Verify that the isbns were kept
             isbnList = isbnDao.get()
-            that(isbnList?.size).isEqualTo(3)
+            that(isbnList.size).isEqualTo(3)
             // Delete the isbns for books[0]. Check that one book-isbn links are deleted
             that(isbnDao.deleteWithUndo(arrayOf(books[1].book.id), false)).isEqualTo(1)
             // Verify that the isbns were kept
             isbnList = isbnDao.get()
-            that(isbnList?.size).isEqualTo(3)
+            that(isbnList.size).isEqualTo(3)
         }
 
         // Add the isbns for the books, again
@@ -131,63 +131,63 @@ class IsbnDaoTest {
             that(isbnDao.deleteWithUndo(arrayOf(books[0].book.id))).isEqualTo(2)
             // Verify that the isbns were deleted
             isbnList = isbnDao.get()
-            that(isbnList?.size).isEqualTo(1)
-            that(isbnList!![0]).isEqualTo(isbns[1])
+            that(isbnList.size).isEqualTo(1)
+            that(isbnList[0]).isEqualTo(isbns[1])
             // Do it again and verify that nothing was deleted
             that(isbnDao.deleteWithUndo(arrayOf(books[0].book.id))).isEqualTo(0)
             // Verify that the isbns were deleted
             isbnList = isbnDao.get()
-            that(isbnList?.size).isEqualTo(1)
-            that(isbnList!![0]).isEqualTo(isbns[1])
+            that(isbnList.size).isEqualTo(1)
+            that(isbnList[0]).isEqualTo(isbns[1])
             // Delete the isbns for books[0]. Check that one book-isbn links are deleted
             that(isbnDao.deleteWithUndo(arrayOf(books[1].book.id))).isEqualTo(1)
             isbnList = isbnDao.get()
             // Verify that the isbns were deleted
-            that(isbnList?.size).isEqualTo(0)
+            that(isbnList.size).isEqualTo(0)
         }
 
         // Add the isbns for the books, again
         addIsbns()
         assertWithMessage("Delete filtered keep isbns").apply {
-            // Delete the isbns for books[0]. Check that nothing is delete, because the filter doesn't match
+            // Delete the isbns for books[0]. Check that nothing is deleted, because the filter doesn't match
             that(isbnDao.deleteWithUndo(arrayOf(books[0].book.id), false, filter))
                 .isEqualTo(0)
             // Verify that the isbns were kept
             isbnList = isbnDao.get()
-            that(isbnList?.size).isEqualTo(3)
+            that(isbnList.size).isEqualTo(3)
             that(isbnDao.deleteWithUndo(arrayOf(books[1].book.id), false, filter))
                 .isEqualTo(1)
             // Verify that the isbns were kept
             isbnList = isbnDao.get()
-            that(isbnList?.size).isEqualTo(3)
+            that(isbnList.size).isEqualTo(3)
             // Delete the isbns for books[0]. Check that one book-isbn links are deleted, because the filter doesn't match
             that(isbnDao.deleteWithUndo(arrayOf(books[0].book.id), false)).isEqualTo(2)
             // Verify that the isbns were kept
             isbnList = isbnDao.get()
-            that(isbnList?.size).isEqualTo(3)
+            that(isbnList.size).isEqualTo(3)
         }
 
         addIsbns()
         assertWithMessage("Delete filtered delete isbns").apply {
-            // Delete the isbns for books[0]. Check that nothing is delete, because the filter doesn't match
+            // Delete the isbns for books[0]. Check that nothing is deleted, because the filter doesn't match
             that(isbnDao.deleteWithUndo(arrayOf(books[0].book.id), true, filter))
                 .isEqualTo(0)
             // Verify that the isbns were kept
             isbnList = isbnDao.get()
-            that(isbnList?.size).isEqualTo(3)
+            that(isbnList.size).isEqualTo(3)
             // Delete the isbns for books[0]. Check that one book-isbn links are deleted, because the filter doesn't match
             that(isbnDao.deleteWithUndo(arrayOf(books[1].book.id), true, filter))
                 .isEqualTo(1)
             // Verify that the isbns were deleted
             isbnList = isbnDao.get()
-            that(isbnList?.size).isEqualTo(2)
-            that(isbnList!![0]).isAnyOf(isbns[0], isbns[2])
-            that(isbnList!![1]).isAnyOf(isbns[0], isbns[2])
+            that(isbnList.size).isEqualTo(2)
+            that(isbnList[0]).isAnyOf(isbns[0], isbns[2])
+            that(isbnList[1]).isAnyOf(isbns[0], isbns[2])
             // Delete the isbns for books[0] and check the delete count
             that(isbnDao.deleteWithUndo(arrayOf(books[0].book.id))).isEqualTo(2)
             // Verify that the isbns were deleted
             isbnList = isbnDao.get()
-            that(isbnList?.size).isEqualTo(0)
+            that(isbnList.size).isEqualTo(0)
         }
 
         // Add the isbns as a list
@@ -195,26 +195,26 @@ class IsbnDaoTest {
         assertWithMessage("Add isbns from array").apply {
             // Verify that they are there
             isbnList = isbnDao.get()
-            that(isbnList?.size).isEqualTo(3)
+            that(isbnList.size).isEqualTo(3)
             // Add the isbns as a list for the other book
             isbnDao.addWithUndo(books[1].book.id, isbns)
             // Verify that they are there
             isbnList = isbnDao.get()
-            that(isbnList?.size).isEqualTo(3)
+            that(isbnList.size).isEqualTo(3)
             // Delete books[0] isbns
             that(isbnDao.deleteWithUndo(arrayOf(books[0].book.id))).isEqualTo(3)
             // Isbns are still there, because books[1] is referencing them
             isbnList = isbnDao.get()
-            that(isbnList?.size).isEqualTo(3)
+            that(isbnList.size).isEqualTo(3)
             // Do it again and verify that nothing changed
             that(isbnDao.deleteWithUndo(arrayOf(books[0].book.id))).isEqualTo(0)
             isbnList = isbnDao.get()
-            that(isbnList?.size).isEqualTo(3)
+            that(isbnList.size).isEqualTo(3)
             // Delete books[1] isbns
             that(isbnDao.deleteWithUndo(arrayOf(books[1].book.id))).isEqualTo(3)
             // Verify that they are gone
             isbnList = isbnDao.get()
-            that(isbnList?.size).isEqualTo(0)
+            that(isbnList.size).isEqualTo(0)
         }
     }
 }

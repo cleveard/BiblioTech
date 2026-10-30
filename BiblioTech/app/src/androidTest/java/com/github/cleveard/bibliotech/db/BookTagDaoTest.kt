@@ -88,7 +88,7 @@ class BookTagDaoTest {
                 // Alternate tags between the two books
                 val book = books[idx]
                 idx = idx xor 1
-                // Add an tag
+                // Add a tag
                 tagDao.addWithUndo(book.book.id, listOf(t), additionalTagIds)
                 // Check the id
                 that(t.id).isNotEqualTo(0L)
@@ -112,7 +112,7 @@ class BookTagDaoTest {
         assertWithMessage("Check book tags %s", books[0].book.id).apply {
             that(list?.size).isEqualTo(2)
             that(list!![0]).isAnyOf(tags[0].id, tags[2].id)
-            that(list!![1]).isAnyOf(tags[0].id, tags[2].id)
+            that(list[1]).isAnyOf(tags[0].id, tags[2].id)
         }
 
         list = bookTagDao.queryBookIds(arrayOf(books[1].book.id))
@@ -146,9 +146,6 @@ class BookTagDaoTest {
         ).buildFilter(context, arrayOf(BOOK_ID_COLUMN), true)
 
         var tagList: List<TagEntity>?
-        // Add the tags for the books
-        @Suppress("VARIABLE_WITH_REDUNDANT_INITIALIZER")
-        var tags = addTags(books, emptyArray())
         assertWithMessage("Delete keep tags").apply {
             // Delete the tags for books[0]. Check that two book-tag links are deleted
             that(bookTagDao.deleteSelectedBooksWithUndo(arrayOf(books[0].book.id))).isEqualTo(2)
@@ -168,7 +165,8 @@ class BookTagDaoTest {
         }
 
         // Add the tags for the books, again
-        tags = addTags(books, emptyArray())
+        // Add the tags for the books
+        var tags: List<TagEntity> = addTags(books, emptyArray())
         assertWithMessage("Delete delete tags").apply {
             // Delete the tags for books[0]. Check that two book-tag links are deleted
             that(bookTagDao.deleteSelectedBooksWithUndo(arrayOf(books[0].book.id), true)).isEqualTo(2)
@@ -212,7 +210,7 @@ class BookTagDaoTest {
             that(bookTagDao.queryBookIds(books.map { it.book.id }.toTypedArray())?.toSet()).isEqualTo(
                 setOf(tags[1].id, tags[2].id)
             )
-            // Delete by Id
+            // Delete by ID
             that(db.getTagDao().deleteWithUndo(tags[1].id)).isEqualTo(1)
             // Verify that the tags were deleted
             tagList = tagDao.getLive().getLive()
@@ -230,7 +228,7 @@ class BookTagDaoTest {
             that(bookTagDao.queryBookIds(books.map { it.book.id }.toTypedArray())?.toSet()).isEqualTo(
                 setOf(tags[2].id)
             )
-            // Delete by Id
+            // Delete by ID
             that(db.getTagDao().deleteWithUndo(tags[2].id)).isEqualTo(1)
             // Verify that the tags were deleted
             tagList = tagDao.getLive().getLive()
@@ -247,7 +245,7 @@ class BookTagDaoTest {
         // Add the tags for the books, again
         addTags(books, emptyArray())
         assertWithMessage("Delete filtered keep tags").apply {
-            // Delete the tags for books[0]. Check that nothing is delete, because the filter doesn't match
+            // Delete the tags for books[0]. Check that nothing is deleted, because the filter doesn't match
             that(bookTagDao.deleteSelectedBooksWithUndo(arrayOf(books[0].book.id), false, filter)).isEqualTo(0)
             // Verify that the tags were kept
             tagList = tagDao.getLive().getLive()
@@ -265,7 +263,7 @@ class BookTagDaoTest {
 
         tags = addTags(books, emptyArray())
         assertWithMessage("Delete filtered delete tags").apply {
-            // Delete the tags for books[0]. Check that nothing is delete, because the filter doesn't match
+            // Delete the tags for books[0]. Check that nothing is deleted, because the filter doesn't match
             that(bookTagDao.deleteSelectedBooksWithUndo(arrayOf(books[0].book.id), true, filter)).isEqualTo(0)
             // Verify that the tags were kept
             tagList = tagDao.getLive().getLive()
@@ -276,7 +274,7 @@ class BookTagDaoTest {
             tagList = tagDao.getLive().getLive()
             that(tagList?.size).isEqualTo(2)
             that(tagList!![0]).isEqualTo(tags[0])
-            that(tagList!![1]).isEqualTo(tags[2])
+            that(tagList[1]).isEqualTo(tags[2])
             // Delete the tags for books[0] and check the delete count
             that(bookTagDao.deleteSelectedBooksWithUndo(arrayOf(books[0].book.id), true)).isEqualTo(2)
             // Verify that the tags were deleted

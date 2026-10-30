@@ -162,7 +162,7 @@ internal class BooksAdapterData(
     /**
      * ViewHolder for a book in the adapter - nothing is added
      */
-    internal open inner class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
+    internal open class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
         open fun thumbCancel() { }
     }
 
@@ -248,12 +248,12 @@ internal class BooksAdapterData(
                 // Get the value field
                 if (hasFocus) {
                     // Setting focus, setup adapter and set it in the text view
-                    // This is done in a coroutine job and we use the job
+                    // This is done in a coroutine job, and we use the job
                     // to flag that the job is still active. When we lose focus
                     // we cancel the job if it is still active
                     autoCompleteJob = access.scope.launch {
                         // Get the cursor for the column, null means no auto complete
-                        val cursor = withContext(BookRepository.repo.queryScope.coroutineContext) {
+                        val cursor = withContext(BookRepository.repo.queryScope) {
                             getQuery()
                         }
 
@@ -411,7 +411,7 @@ internal class BooksAdapterData(
         }
 
         init {
-            // When the view flipper is click, change the view and toggle it's selection
+            // When the view flipper is click, change the view and toggle its selection
             itemView.findViewById<ViewFlipper>(R.id.book_list_flipper)?.setOnClickListener(clickFlipperListener)
             itemView.setOnClickListener(openCloseListener)
         }
@@ -455,7 +455,7 @@ internal class BooksAdapterData(
         val holder: ViewHolder
         if (viewType != R.layout.books_adapter_header_item) {
             holder = BookViewHolder(contactView)
-            // When the books link is clicked go to the web site
+            // When the books link is clicked go to the website
             contactView.findViewById<TextView>(R.id.book_list_link)?.setOnClickListener(clickLinkListener)
         } else
             holder = ViewHolder(contactView)
