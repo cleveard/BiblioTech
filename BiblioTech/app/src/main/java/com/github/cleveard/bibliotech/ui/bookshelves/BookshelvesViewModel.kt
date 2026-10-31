@@ -6,8 +6,10 @@ import android.widget.Toast
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.LiveData
 import androidx.room.withTransaction
-import com.github.cleveard.bibliotech.BookCredentials
+import com.github.cleveard.bibliotech.AuthHelper
 import com.github.cleveard.bibliotech.R
+import com.github.cleveard.bibliotech.booksource.BookSourceManager
+import com.github.cleveard.bibliotech.booksource.gb.GoogleBookLookup
 import com.github.cleveard.bibliotech.db.BookAndAuthors
 import com.github.cleveard.bibliotech.db.BookDatabase
 import com.github.cleveard.bibliotech.db.BookRepository
@@ -15,7 +17,6 @@ import com.github.cleveard.bibliotech.db.BookshelfAndTag
 import com.github.cleveard.bibliotech.db.Bookshelf
 import com.github.cleveard.bibliotech.db.TagEntity
 import com.github.cleveard.bibliotech.db.UndoTransactionEntity
-import com.github.cleveard.bibliotech.gb.GoogleBookLookup
 import com.google.api.client.googleapis.json.GoogleJsonResponseException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -74,7 +75,7 @@ internal class BookshelvesViewModel(private val app: Application) : AndroidViewM
         NEVER,
         // Always update the books
         ALWAYS,
-        // Only update if the google reports the books have changed.
+        // Only update if Google reports the books have changed.
         IF_OUT_OF_DATE
     }
 
@@ -84,7 +85,7 @@ internal class BookshelvesViewModel(private val app: Application) : AndroidViewM
     val repo: BookRepository = BookRepository.repo
 
     /** Lookup to use with this view model */
-    val lookup: GoogleBookLookup = GoogleBookLookup()
+    val lookup: BookSourceManager = BookSourceManager(app)
 
     /**
      * Undo list
@@ -94,13 +95,13 @@ internal class BookshelvesViewModel(private val app: Application) : AndroidViewM
 
     /**
      * Toggle whether a bookshelf is linked to a tag
-     * @param auth The credentials to access google books
-     * @param shelf The the bookshelf amd tag to be updated
+     * @param helper The credentials helper to log into sources
+     * @param shelf The bookshelf amd tag to be updated
      * @param clearShelf Set to true to clear the bookshelf when we unlink
      * @return True if the toggle completed. False if it was canceled.
      */
     suspend fun toggleTagAndBookshelfLink(
-        auth: BookCredentials,
+        helper: AuthHelper,
         shelf: BookshelfAndTag,
         clearShelf: Boolean,
         progress: Progress?
@@ -110,7 +111,7 @@ internal class BookshelvesViewModel(private val app: Application) : AndroidViewM
         // Don't try to clear the shelf, if we are making the link
         if (shelf.tag != null && clearShelf) {
             // Get the books on the shelf - we only need the volume id
-            val books = lookup.getBookshelfBooksMap(auth, shelf.bookshelf.bookshelfId).values.mapNotNull { it.book.volumeId }
+            val books = lookup.getBookshelfBooksMap(helper, GoogleBookLookup.kSourceId, shelf.bookshelf.bookshelfId.toString()).values.mapNotNull { it.book.volumeId }
             val lastVolumes = repo.getLastShelfVolumes(shelf.bookshelf.id).toMutableSet()
             if (books.isNotEmpty()) {
                 // We have some books to clear
@@ -126,7 +127,7 @@ internal class BookshelvesViewModel(private val app: Application) : AndroidViewM
                         (progress?.canceled == true).apply {
                             // Delete the next book
                             progress?.nextBook()
-                            lookup.deleteVolumeFromShelf(auth, shelf.bookshelf.bookshelfId, volume)
+                            lookup.deleteVolumeFromShelf(helper, GoogleBookLookup.kSourceId, shelf.bookshelf.bookshelfId.toString(), volume)
                             lastVolumes.remove(volume)
                         }
 
@@ -146,28 +147,28 @@ internal class BookshelvesViewModel(private val app: Application) : AndroidViewM
     }
 
     /**
-     * Refresh the bookshelves table from google books
-     * @param auth The credentials to access google books
+     * Refresh the bookshelves table from Google books
+     * @param helper The credentials helper to log into sources
      * @param refreshBooks Flag to indicate when to refresh the books on the shelf
      * @param progress Interface for the progress dialog
      * @param handleConflicts Callback to handle conflicting book updates
      */
     suspend fun refreshBookshelves(
-        auth: BookCredentials,
+        helper: AuthHelper,
         refreshBooks: RefreshBooks = RefreshBooks.IF_OUT_OF_DATE,
         progress: Progress? = null,
         handleConflicts: suspend Bookshelf.(conflicts: List<BookAndAuthors>, addedToShelf: Int) -> Boolean
     ) {
-        // List of shelves from google books sorted by title
+        // List of shelves from Google books sorted by title
         val googleShelfList: MutableList<Bookshelf>?
         // List of shelves from the database sorted by title
         val localShelfList: MutableList<BookshelfAndTag>
 
         // Get the two lists asynchronously
         coroutineScope {
-            // Get the list from google. Run this on an IO thread
+            // Get the list from Google. Run this on an IO thread
             val google = async(Dispatchers.IO) {
-                lookup.getBookShelves(auth)?.toMutableList()?.also {list ->
+                lookup.getBookShelves(helper)?.toMutableList()?.also { list ->
                     list.sortBy { it.bookshelfId }
                 }
             }
@@ -191,7 +192,7 @@ internal class BookshelvesViewModel(private val app: Application) : AndroidViewM
         BookDatabase.db.withTransaction {
             // This operation is undoable
             repo.withUndo(app.applicationContext.getString(R.string.refresh)) {
-                // Current shelf from google. Remove it from the list
+                // Current shelf from Google. Remove it from the list
                 var gbs: Bookshelf? = googleShelfList?.removeLastOrNull()
                 // Current shelf from the database. Remove it from the list
                 var lbs: BookshelfAndTag? = localShelfList.removeLastOrNull()
@@ -202,18 +203,18 @@ internal class BookshelvesViewModel(private val app: Application) : AndroidViewM
                     if (progress?.canceled == true)
                         return@withUndo
 
-                    // compare the current book shelf ids
+                    // compare the current bookshelf ids
                     when {
-                        // If the google book shelf ids are the same
+                        // If the Google bookshelf ids are the same
                         lbs?.bookshelf?.bookshelfId == gbs?.bookshelfId -> {
-                            // Update local bookshelf with data from google
-                            refreshShelfAndBooks(auth, lbs!!, gbs!!, refreshBooks, progress, handleConflicts)
+                            // Update local bookshelf with data from Google
+                            refreshShelfAndBooks(helper, lbs!!, gbs!!, refreshBooks, progress, handleConflicts)
                             // Pop next shelves from the list
                             gbs = googleShelfList?.removeLastOrNull()
                             lbs = localShelfList.removeLastOrNull()
                         }
 
-                        // New shelf from google
+                        // New shelf from Google
                         lbs == null || (gbs != null && lbs.bookshelf.bookshelfId < gbs.bookshelfId) -> {
                             progress?.nextShelf(gbs!!.title)
                             // Add google bookshelf to database
@@ -222,7 +223,7 @@ internal class BookshelvesViewModel(private val app: Application) : AndroidViewM
                             gbs = googleShelfList?.removeLastOrNull()
                         }
 
-                        // Missing shelf from google
+                        // Missing shelf from Google
                         else -> {
                             progress?.nextShelf(lbs.bookshelf.title)
                             // Update the shelf
@@ -238,14 +239,14 @@ internal class BookshelvesViewModel(private val app: Application) : AndroidViewM
 
     /**
      * Refresh the books on a single shelf
-     * @param auth The credentials to access google books
+     * @param helper The credentials helper to log into sources
      * @param shelf The bookshelf to update
      * @param tag The tag linked to the bookshelf
      * @param progress Interface for the progress dialog
      * @param handleConflicts Callback to handle conflicting book updates
      */
     private suspend fun refreshBooksOnShelves(
-        auth: BookCredentials,
+        helper: AuthHelper,
         shelf: Bookshelf,
         tag: TagEntity,
         progress: Progress? = null,
@@ -256,15 +257,15 @@ internal class BookshelvesViewModel(private val app: Application) : AndroidViewM
         // may not update changes to the shelf immediately. So we track changes to the books on
         // the shelf and the books we have tagged and merge them together. There are still cases
         // where the two databased can get out of sync. If you add a book back to a shelf, while
-        // it being removed from the shelf or vice-versa then we will miss that. The delay in google
+        // it being removed from the shelf or vice versa then we will miss that. The delay in Google
         // books updating shelves was seen by me when I first started trying to connect to
         // shelves. Once we get this working maybe we can find a way to get around the problem.
 
         // Collect the data we need for the 3 way merge
-        // The current volumes on the shelf in google books. The map maps volume id to the book
+        // The current volumes on the shelf in Google books. The map maps volume id to the book
         val currentShelfMap: Map<String, BookAndAuthors>
         try {
-            currentShelfMap = lookup.getBookshelfBooksMap(auth, shelf.bookshelfId)
+            currentShelfMap = lookup.getBookshelfBooksMap(helper, GoogleBookLookup.kSourceId, shelf.bookshelfId.toString())
         } catch(_: GoogleJsonResponseException){
             progress?.runForUI {
                 Toast(it).apply {
@@ -278,7 +279,7 @@ internal class BookshelvesViewModel(private val app: Application) : AndroidViewM
         // Get the set of volumes ids when we last update the books on the shelf
         val lastShelfSet = repo.getLastShelfVolumes(shelf.id)
         // The current books tagged by the linked tag. The map maps volume id to the book
-        // Filter out books that aren't from google books and don't have a volume id
+        // Filter out books that aren't from Google books and don't have a volume id
         val curDbMap: Map<String, BookAndAuthors> = repo.getTaggedBooks(tag.id)
             .filter { it.book.sourceId == GoogleBookLookup.kSourceId && it.book.volumeId != null }
             .associateBy { it.book.volumeId!! }
@@ -307,9 +308,9 @@ internal class BookshelvesViewModel(private val app: Application) : AndroidViewM
 
         // Conflicts arise when books added in the shelf were untagged in the db
         // or books tagged in the db were removed from the shelf. The books currently
-        // in the shelf are not selected by default and We select all the
+        // in the shelf are not selected by default, and We select all the
         // books tagged in the db, which will make the conflict resolution favor
-        // the db changes over the changed on google books.
+        // the db changes over the changed on Google books.
         val newForShelf = tagInDb.filterKeys { it in deleteFromShelf }.values.toList()
         val conflicts = newForShelf + addToShelf.filterKeys { it in untagInDb }.values.toList()
         // If we have some conflicts, then show them to the user and let
@@ -374,8 +375,8 @@ internal class BookshelvesViewModel(private val app: Application) : AndroidViewM
                     finished = untagInDb.firstOrNull { volumeId ->
                         (progress?.canceled == true).apply {
                             progress?.nextBook()
-                            // Make sure the volume came from google books, we don't mess with
-                            // books not in google books
+                            // Make sure the volume came from Google books, we don't mess with
+                            // books not in Google books
                             repo.getBookIdByVolumeId(GoogleBookLookup.kSourceId, volumeId)?.let {
                                 // Ok we got the id. If it is tagged, then remove the tag
                                 if (curDbMap.containsKey(volumeId)) {
@@ -394,7 +395,7 @@ internal class BookshelvesViewModel(private val app: Application) : AndroidViewM
                     finished = deleteFromShelf.firstOrNull {
                         (progress?.canceled == true).apply {
                             progress?.nextBook()
-                            lookup.deleteVolumeFromShelf(auth, shelf.bookshelfId, it)
+                            lookup.deleteVolumeFromShelf(helper, GoogleBookLookup.kSourceId, shelf.bookshelfId.toString(), it)
                             nextShelfSet.remove(it)
                         }
                     } == null && finished
@@ -403,7 +404,7 @@ internal class BookshelvesViewModel(private val app: Application) : AndroidViewM
                     finished = addToShelf.values.firstOrNull {
                         (progress?.canceled == true).apply {
                             progress?.nextBook()
-                            lookup.addVolumeToShelf(auth, shelf.bookshelfId, it.book.volumeId!!)
+                            lookup.addVolumeToShelf(helper, GoogleBookLookup.kSourceId, shelf.bookshelfId.toString(), it.book.volumeId!!)
                             nextShelfSet.add(it.book.volumeId!!)
                         }
                     } == null && finished
@@ -423,41 +424,41 @@ internal class BookshelvesViewModel(private val app: Application) : AndroidViewM
 
     /**
      * Refresh the shelf and books for a single shelf
-     * @param auth The credentials to access google books
+     * @param helper The credentials helper to log into sources
      * @param shelf The bookshelf and linked tag for the shelf
      * @param refreshBooks Flag to indicate when to refresh the books on the shelf
      * @param progress Interface for the progress dialog
      * @param handleConflicts Callback to handle conflicting book updates
      */
     suspend fun refreshShelfAndBooks(
-        auth: BookCredentials,
+        helper: AuthHelper,
         shelf: BookshelfAndTag,
         refreshBooks: RefreshBooks,
         progress: Progress? = null,
         handleConflicts: suspend Bookshelf.(conflicts: List<BookAndAuthors>, addedToShelfCount: Int) -> Boolean
     ) {
-        // Get the list from google. Run this on an IO thread
+        // Get the list from Google. Run this on an IO thread
         withContext(Dispatchers.IO) {
-            lookup.getBookShelf(auth, shelf.bookshelf.bookshelfId)
+            lookup.getBookShelf(helper, GoogleBookLookup.kSourceId, shelf.bookshelf.bookshelfId.toString())
         }?.let {
             progress?.shelfCount = 1
             repo.withUndo(app.applicationContext.getString(R.string.refresh_one_book, shelf.bookshelf.title)) {
-                refreshShelfAndBooks(auth, shelf, it, refreshBooks, progress, handleConflicts)
+                refreshShelfAndBooks(helper, shelf, it, refreshBooks, progress, handleConflicts)
             }
         }
     }
 
     /**
-     * Refresh a single book shelf
-     * @param auth The credentials to access google books
+     * Refresh a single bookshelf
+     * @param helper The credentials helper to log into book source
      * @param shelf The bookshelf and linked tag for the shelf
-     * @param from The bookshelf from google books
+     * @param from The bookshelf from Google books
      * @param refreshBooks Flag to indicate when to refresh the books on the shelf
      * @param progress Interface for the progress dialog
      * @param handleConflicts Callback to handle conflicting book updates
      */
     private suspend fun refreshShelfAndBooks(
-        auth: BookCredentials,
+        helper: AuthHelper,
         shelf: BookshelfAndTag,
         from: Bookshelf,
         refreshBooks: RefreshBooks = RefreshBooks.IF_OUT_OF_DATE,
@@ -468,7 +469,7 @@ internal class BookshelvesViewModel(private val app: Application) : AndroidViewM
         progress?.nextShelf(shelf.bookshelf.title)
 
         // Something change update the local shelf
-        // Update local bookshelf with data from google
+        // Update local bookshelf with data from Google
         if (shelf.bookshelf.changed(from)) {
             // Update the bookshelf
             shelf.bookshelf.title = from.title
@@ -484,7 +485,7 @@ internal class BookshelvesViewModel(private val app: Application) : AndroidViewM
         // and tags for the shelf.
         shelf.tag?.let {tag ->
             if (refreshBooks == RefreshBooks.ALWAYS || (refreshBooks == RefreshBooks.IF_OUT_OF_DATE  && from.booksModified > shelf.bookshelf.booksLastUpdate)) {
-                if (refreshBooksOnShelves(auth, shelf.bookshelf, tag, progress, handleConflicts))
+                if (refreshBooksOnShelves(helper, shelf.bookshelf, tag, progress, handleConflicts))
                     shelf.bookshelf.booksLastUpdate = from.booksModified
             }
         }

@@ -357,7 +357,7 @@ class BooksFragment : Fragment() {
                 Lifecycle.State.RESUMED
             )
             addMenuProvider(
-                LoginMenuProvider(this, booksViewModel.viewModelScope),
+                LoginMenuProvider(this, booksViewModel.lookup, booksViewModel.viewModelScope),
                 viewLifecycleOwner,
                 Lifecycle.State.RESUMED
             )

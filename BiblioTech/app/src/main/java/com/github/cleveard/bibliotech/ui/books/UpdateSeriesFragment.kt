@@ -1,6 +1,7 @@
 package com.github.cleveard.bibliotech.ui.books
 
 import android.annotation.SuppressLint
+import android.app.Application
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -8,17 +9,19 @@ import android.view.ViewGroup
 import android.widget.Button
 import android.widget.ProgressBar
 import androidx.fragment.app.Fragment
-import androidx.fragment.app.viewModels
+import androidx.fragment.app.activityViewModels
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.github.cleveard.bibliotech.BookCredentials
+import com.github.cleveard.bibliotech.AuthHelper
 import com.github.cleveard.bibliotech.R
+import com.github.cleveard.bibliotech.booksource.BookSource
+import com.github.cleveard.bibliotech.booksource.BookSourceManager
+import com.github.cleveard.bibliotech.booksource.gb.GoogleBookLookup
 import com.github.cleveard.bibliotech.db.BookAndAuthors
 import com.github.cleveard.bibliotech.db.BookDatabase
 import com.github.cleveard.bibliotech.db.BookEntity
 import com.github.cleveard.bibliotech.db.BookRepository
-import com.github.cleveard.bibliotech.gb.GoogleBookLookup
 import com.github.cleveard.bibliotech.ui.gb.GoogleBookLoginFragment
 import com.github.cleveard.bibliotech.ui.widget.LoginMenuProvider
 import com.github.cleveard.bibliotech.ui.widget.SettingsMenuProvider
@@ -38,17 +41,17 @@ import kotlinx.coroutines.withContext
 internal class UpdateSeriesFragment : Fragment() {
     /**
      * View model for the UpdateSeriesFragment
-     * Mostly used for its view model scope
+     * Mostly used for its view model scope and book source manager
      */
-    class UpdateSeriesViewModel: ViewModel() {
+    class UpdateSeriesViewModel(app: Application): AndroidViewModel(app) {
         /** The book repository */
         val repo: BookRepository = BookRepository.repo
         /** The Google book lookup service */
-        val lookup: GoogleBookLookup = GoogleBookLookup()
+        val lookup: BookSourceManager = BookSourceManager(app)
     }
 
     /** The view model */
-    private val viewModel: UpdateSeriesViewModel by viewModels()
+    private val viewModel: UpdateSeriesViewModel by activityViewModels()
 
     /**
      * The currently running update job
@@ -75,7 +78,7 @@ internal class UpdateSeriesFragment : Fragment() {
                 Lifecycle.State.RESUMED
             )
             addMenuProvider(
-                LoginMenuProvider(this, viewModel.viewModelScope),
+                LoginMenuProvider(this, viewModel.lookup, viewModel.viewModelScope),
                 viewLifecycleOwner,
                 Lifecycle.State.RESUMED
             )
@@ -113,7 +116,7 @@ internal class UpdateSeriesFragment : Fragment() {
         }
 
         viewModel.viewModelScope.launch {
-            GoogleBookLoginFragment.login(this@UpdateSeriesFragment)
+            GoogleBookLoginFragment.login(this@UpdateSeriesFragment, viewModel.lookup)
         }
     }
 
@@ -146,7 +149,7 @@ internal class UpdateSeriesFragment : Fragment() {
                             // Run the update job in a non-cancellable context. This is kind of hacky.
                             // The update isn't cancellable, but when the fragment is stopped we will
                             // terminate the job anyway. Making it non-cancellable, means that we can
-                            // finished up the undo and save the updates we have already made.
+                            // finish up the undo and save the updates we have already made.
                             try {
                                 withContext(NonCancellable) {
                                     // Start an undo transaction for the update
@@ -181,7 +184,7 @@ internal class UpdateSeriesFragment : Fragment() {
                 // We are done, make active false and clear the current update job
                 active = false
                 updateJob = null
-                // If update was cancelled, then skip the UI updates
+                // If update was canceled, then skip the UI updates
                 ensureActive()
                 requireView().findViewById<Button>(R.id.update_series_start).isEnabled = true
                 requireView().findViewById<Button>(R.id.update_series_stop).isEnabled = false
@@ -200,14 +203,14 @@ internal class UpdateSeriesFragment : Fragment() {
                 // Get the repo
                 val repo = viewModel.repo
                 // Get the book from Google books
-                val online = viewModel.lookup.getVolume(requireActivity() as BookCredentials, book.book.volumeId!!)
+                val online = viewModel.lookup.getVolume(requireActivity() as AuthHelper, book.book.sourceId, book.book.volumeId!!)
                 // If we have a series, then we need to add make sure it
                 // is in the database.
                 online?.series?.let { series ->
                     // Lookup the series in the database
                     (repo.findSeriesBySeriesId(series.seriesId) ?: run {
-                        // We didn't find it, so look up the series on google books
-                        viewModel.lookup.getSeries(requireActivity() as BookCredentials, series.seriesId)
+                        // We didn't find it, so look up the series on Google books
+                        viewModel.lookup.getSeries(requireActivity() as AuthHelper, book.book.sourceId, series.seriesId)
                     })?.let {
                         // Only update if something changes
                         if (it.id != book.book.seriesId || online.book.seriesOrder != book.book.seriesOrder) {

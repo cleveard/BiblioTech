@@ -5,12 +5,10 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
-import android.util.Log
 import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.Menu
 import android.view.View
-import android.widget.Toast
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.viewModels
@@ -27,7 +25,6 @@ import androidx.core.view.GravityCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.Observer
-import androidx.lifecycle.application
 import androidx.lifecycle.viewModelScope
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import androidx.navigation.NavController
@@ -46,7 +43,6 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.completeWith
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
-import java.net.HttpURLConnection
 
 const val KEY_EVENT_ACTION = "key_event_action"
 const val KEY_EVENT_EXTRA = "key_event_extra"
@@ -71,31 +67,13 @@ interface ManageNavigation {
 }
 
 /**
- * Interface for handling credentials
+ * Helper interface for handling credentials
  */
-interface BookCredentials {
+interface AuthHelper {
     /**
-     * Authorize the credentials
-     * @return True if the credentials are authorized
+     * Launch Activity for return value
      */
-    suspend fun login(): Boolean
-
-    /**
-     * Remove the credential authorization
-     * @param revoke True to revoke access as well as logout
-     * @return A Pair with the response code and response
-     */
-    suspend fun logout(revoke: Boolean): Pair<Int, String?>
-
-    /**
-     * Run an action with a the access token for the credentials
-     * @param action The action to run, whose only argument is the access token
-     * @return The return value of the action
-     */
-    suspend fun <T> execute(action: suspend (token:String?) -> T): T
-
-    /** True if the credentials are authorized */
-    val isAuthorized: Boolean
+    suspend fun launchActivity(intent: Intent): Intent?
 }
 
 /** Interface for book statistics */
@@ -110,7 +88,7 @@ interface BookStats {
 /**
  * The main activity for the app
  */
-class MainActivity : AppCompatActivity(), ManageNavigation, BookCredentials, BookStats {
+class MainActivity : AppCompatActivity(), ManageNavigation, AuthHelper, BookStats {
     companion object {
         /** Url to the  BiblioTech help web page */
         private val HELP_URI: Uri = "https://cleveard.github.io/BiblioTech/help/".toUri()
@@ -178,7 +156,7 @@ class MainActivity : AppCompatActivity(), ManageNavigation, BookCredentials, Boo
         // Remember the cache directory
         mCache = cacheDir
 
-        // Create the data base
+        // Create the database
         BookDatabase.initialize(applicationContext)
         BookRepository.initialize(applicationContext)
 
@@ -200,10 +178,10 @@ class MainActivity : AppCompatActivity(), ManageNavigation, BookCredentials, Boo
                 )
             }
         }
-        // Setup the action toolbar
+        // Set up the action toolbar
         setSupportActionBar(binding.includeAppBar.toolbar)
 
-        // Setup the navigation drawer
+        // Set up the navigation drawer
         val drawerLayout: DrawerLayout = binding.drawerLayout
         val navHostFragment =
             supportFragmentManager.findFragmentById(R.id.nav_host_fragment) as NavHostFragment
@@ -371,21 +349,13 @@ class MainActivity : AppCompatActivity(), ManageNavigation, BookCredentials, Boo
                         Intent(KEY_EVENT_ACTION).apply { putExtra(KEY_EVENT_EXTRA, keyCode) }
                     LocalBroadcastManager.getInstance(this).sendBroadcast(intent)
                 }
-                return true
+                true
             }
             else -> super.dispatchKeyEvent(event)
         }
     }
 
-    override suspend fun login(): Boolean = viewModel.login()
-
-    override suspend fun logout(revoke: Boolean): Pair<Int, String?> = viewModel.logout(revoke)
-
-    @Throws(OAuth.AuthException::class)
-    override suspend fun <T> execute(action: suspend (token: String?) -> T): T = viewModel.execute(action)
-
-    override val isAuthorized: Boolean
-        get() = viewModel.isAuthorized
+    override suspend fun launchActivity(intent: Intent): Intent? = viewModel.launchActivity(intent)
 
     /** Observer to book and selected count LiveData. Used to update app bar stats */
     private val reportStats = Observer<Int> {
@@ -467,56 +437,17 @@ class MainActivity : AppCompatActivity(), ManageNavigation, BookCredentials, Boo
         private val requestChannel: Channel<Pair<Intent,(Intent?)-> Unit>> = Channel()
         /** Channel used to return result */
         private val resultChannel: Channel<Intent?> = Channel()
-        /** OAuth access for google books **/
-        private val googleBooksAuth: OAuth = GoogleBooksOAuth(app.applicationContext)
 
         /**
-         * Login to google books
+         * Launch Activity for return value
          */
-        suspend fun login(): Boolean = googleBooksAuth.login {intent ->
+        suspend fun launchActivity(intent: Intent): Intent? {
             val returnValue = CompletableDeferred<Intent?>()
             requestChannel.send(Pair(intent) { result ->
                 returnValue.completeWith(Result.success(result))
             })
-            returnValue.await()
+            return returnValue.await()
         }
-
-        /**
-         * Logout of google books
-         * @param revoke Set to true to revoke access as well as logout
-         * @return A Pair with the response code and response
-         */
-        suspend fun logout(revoke: Boolean): Pair<Int, String?> = googleBooksAuth.logout(revoke).also {
-                if (it.first != HttpURLConnection.HTTP_OK) {
-                    // On error log to logcat and show a message to the user
-                    Log.e("BiblioTech OAuth", "Access token revoke failed ${it.first} - ${it.second}")
-                    Toast.makeText(application, application.getString(R.string.revoke_failed, it.first, it.second), Toast.LENGTH_LONG)
-                        .show()
-                }
-            }
-
-        /**
-         * Execute an action on google books
-         */
-        suspend fun <T> execute(action: suspend (String?) -> T): T {
-            if (isAuthorized) {
-                try {
-                    return googleBooksAuth.execute(action)
-                } catch (_: OAuth.AuthException) {
-                    logout(false)
-                }
-            }
-
-            if (!login())
-                throw OAuth.AuthException("Token refresh failed", googleBooksAuth.authorizationException)
-            return googleBooksAuth.execute(action)
-        }
-
-        /**
-         * Is google book authorized
-         */
-        val isAuthorized: Boolean
-            get() = googleBooksAuth.isAuthorized
 
         /**
          * Send result of launched intent to result channel

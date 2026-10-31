@@ -1,30 +1,31 @@
 package com.github.cleveard.bibliotech.ui.gb
 
 import android.app.AlertDialog
+import android.app.Application
 import android.app.Dialog
 import android.content.DialogInterface
 import android.os.Bundle
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.DialogFragment
-import androidx.fragment.app.viewModels
+import androidx.fragment.app.activityViewModels
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.fragment.findNavController
-import com.github.cleveard.bibliotech.BookCredentials
-import com.github.cleveard.bibliotech.MobileNavigationDirections
+import com.github.cleveard.bibliotech.AuthHelper
 import com.github.cleveard.bibliotech.R
-import kotlinx.coroutines.CancellationException
+import com.github.cleveard.bibliotech.booksource.BookSourceManager
+import com.github.cleveard.bibliotech.booksource.gb.GoogleBookLookup
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
-import kotlin.coroutines.suspendCoroutine
 
 /**
- * Fragment used to login to Google Books
+ * Fragment used to log in to Google Books
  * Use the [GoogleBookLoginFragment.newInstance] factory method to
  * create an instance of this fragment.
  */
-class GoogleBookLoginFragment : DialogFragment() {
+internal class GoogleBookLoginFragment : DialogFragment() {
     enum class LoginResult {
         /** The login succeeded */
         SUCCEEDED,
@@ -35,8 +36,10 @@ class GoogleBookLoginFragment : DialogFragment() {
     }
 
     /** View model for the fragment, used to launch the login process */
-    class LoginViewModel: ViewModel()
-    private val viewModel: LoginViewModel by viewModels()
+    class LoginViewModel(app: Application): AndroidViewModel(app) {
+        val lookup = BookSourceManager(app)
+    }
+    private val viewModel: LoginViewModel by activityViewModels()
     /** Saved State Handle used to return the login result */
     private val stateHandle: SavedStateHandle by lazy {
         findNavController().previousBackStackEntry!!.savedStateHandle
@@ -63,9 +66,9 @@ class GoogleBookLoginFragment : DialogFragment() {
                     getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                         // Launch the login process
                         viewModel.viewModelScope.launch {
-                            (requireActivity() as? BookCredentials)?.let {auth ->
+                            (requireActivity() as? AuthHelper)?.let { helper ->
                                 // Login and set the result
-                                stateHandle[kLoginResult] = if (auth.login())
+                                stateHandle[kLoginResult] = if (viewModel.lookup[GoogleBookLookup.kSourceId]?.auth?.login(helper) == true)
                                     LoginResult.SUCCEEDED
                                 else
                                     LoginResult.FAILED
@@ -95,18 +98,19 @@ class GoogleBookLoginFragment : DialogFragment() {
         const val kLoginResult = "LOGIN_RESULT"
 
         /**
-         * Login into google books for the fragment
+         * Login into Google books for the fragment
          */
-        suspend fun login(frag: Fragment): LoginResult {
-            return suspendCoroutine {continuation ->
+        suspend fun login(frag: Fragment, lookup: BookSourceManager): LoginResult {
+            return suspendCancellableCoroutine { continuation ->
                 // Make sure initialization is finished
                 frag.requireView().post {
                     // Get the navigation controller
                     val nav = frag.findNavController()
-                    // Make sure we can login
-                    (frag.requireActivity() as? BookCredentials)?.let {
+                    val auth = lookup[GoogleBookLookup.kSourceId]?.auth
+                    // Make sure we can log in
+                    (frag.requireActivity() as? AuthHelper)?.let {
                         // If we are authorized, then return success
-                        if (it.isAuthorized) {
+                        if (auth?.isAuthorized == true) {
                             continuation.resume(LoginResult.SUCCEEDED)
                             return@let
                         }
@@ -119,7 +123,7 @@ class GoogleBookLoginFragment : DialogFragment() {
                                     when (result) {
                                         // Succeed doesn't need to do anything, the login fragment will return to this one
                                         LoginResult.SUCCEEDED ->
-                                            continuation.resume(if (it.isAuthorized) result else LoginResult.FAILED)
+                                            continuation.resume(if (auth?.isAuthorized == true) result else LoginResult.FAILED)
 
                                         else ->
                                             continuation.resume(result)

@@ -13,6 +13,7 @@ import androidx.paging.*
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.github.cleveard.bibliotech.R
+import com.github.cleveard.bibliotech.booksource.BookSourceManager
 import com.github.cleveard.bibliotech.db.*
 import com.github.cleveard.bibliotech.ui.tags.TagsFragment
 import com.github.cleveard.bibliotech.utils.GenericViewModel
@@ -43,6 +44,11 @@ class BooksViewModel(val app: Application) : GenericViewModel<BookAndAuthors>(ap
      * Selection set for books
      */
     override val selection: DataBaseSelectionSet = DataBaseSelectionSet(repo.FilteredBookCount(repo.bookFlags, BookEntity.SELECTED, viewModelScope))
+
+    /**
+     * The book source manager for the books fragment
+     */
+    internal val lookup = BookSourceManager(app)
 
     /**
      * The adapter for the book recycler view

@@ -66,7 +66,7 @@ import androidx.paging.cachedIn
 import androidx.paging.filter
 import androidx.paging.map
 import androidx.recyclerview.widget.RecyclerView
-import com.github.cleveard.bibliotech.BookCredentials
+import com.github.cleveard.bibliotech.AuthHelper
 import com.github.cleveard.bibliotech.BookStats
 import com.github.cleveard.bibliotech.KEY_EVENT_ACTION
 import com.github.cleveard.bibliotech.KEY_EVENT_EXTRA
@@ -78,8 +78,6 @@ import com.github.cleveard.bibliotech.db.ColumnDataDescriptor
 import com.github.cleveard.bibliotech.db.IsbnEntity
 import com.github.cleveard.bibliotech.db.TAGS_NAME_COLUMN
 import com.github.cleveard.bibliotech.db.TagEntity
-import com.github.cleveard.bibliotech.gb.GoogleBookLookup
-import com.github.cleveard.bibliotech.gb.GoogleQueryPagingSource
 import com.github.cleveard.bibliotech.ui.books.BooksAdapter
 import com.github.cleveard.bibliotech.ui.books.BooksViewModel
 import com.github.cleveard.bibliotech.ui.gb.GoogleBookLoginFragment
@@ -93,6 +91,8 @@ import com.github.cleveard.bibliotech.utils.OAuth
 import com.github.cleveard.bibliotech.utils.ParentAccess
 import com.github.cleveard.bibliotech.utils.Thumbnails
 import com.github.cleveard.bibliotech.utils.coroutineAlert
+import com.github.cleveard.bibliotech.booksource.BookSource
+import com.github.cleveard.bibliotech.booksource.BookSourceManager
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.chip.Chip
 import com.yanzhenjie.zbar.Config
@@ -111,16 +111,17 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import java.nio.ByteBuffer
 import java.util.concurrent.Executor
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import kotlin.coroutines.resume
-import kotlin.coroutines.suspendCoroutine
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.time.Duration.Companion.milliseconds
 
 private val PERMISSIONS_REQUIRED = arrayOf(Manifest.permission.CAMERA)
 
@@ -136,7 +137,7 @@ fun Editable.setString(text: String): Editable {
 
 internal class ScanViewModel(app: Application): AndroidViewModel(app) {
     /** Lookup to use with this view model */
-    val lookup: GoogleBookLookup = GoogleBookLookup()
+    val lookup: BookSourceManager = BookSourceManager(app)
 }
 
 /**
@@ -384,7 +385,7 @@ class ScanFragment : Fragment() {
                 Lifecycle.State.RESUMED
             )
             addMenuProvider(
-                LoginMenuProvider(this, scanViewModel.viewModelScope),
+                LoginMenuProvider(this, scanViewModel.lookup, scanViewModel.viewModelScope),
                 viewLifecycleOwner,
                 Lifecycle.State.RESUMED
             )
@@ -411,7 +412,7 @@ class ScanFragment : Fragment() {
         // Initialize our background executor
         cameraExecutor = Executors.newSingleThreadExecutor()
 
-        // Setup the chips for the selected tag
+        // Set up the chips for the selected tag
         tagViewModel.selection.onSelectionChanged.add(selectChange)
         chipBox = view.findViewById<ChipBox>(R.id.selected_tags)?.also {
             setupChips(it)
@@ -468,7 +469,7 @@ class ScanFragment : Fragment() {
 
         scanViewModel.viewModelScope.launch {
             // Make sure we are logged in
-            GoogleBookLoginFragment.login(this@ScanFragment)
+            GoogleBookLoginFragment.login(this@ScanFragment, scanViewModel.lookup)
         }
     }
 
@@ -476,7 +477,7 @@ class ScanFragment : Fragment() {
     override fun onResume() {
         super.onResume()
         (activity as? BookStats)?.let {
-            // Setup the app bar counters api
+            // Set up the app bar counters api
             it.observeFilterChanges = false
             it.filtersAndCounters = booksViewModel.selection.counter
         }
@@ -531,7 +532,7 @@ class ScanFragment : Fragment() {
     }
 
     /**
-     * Setup the chips for the chip box
+     * Set up the chips for the chip box
      */
     private fun setupChips(box: ChipBox) {
         /**
@@ -581,7 +582,7 @@ class ScanFragment : Fragment() {
 
         scanViewModel.viewModelScope.launch {
             // Get the cursor for the column, null means no auto complete
-            val cursor = withContext(tagViewModel.repo.queryScope.coroutineContext) {
+            val cursor = withContext(tagViewModel.repo.queryScope) {
                 getQuery()
             }
 
@@ -645,7 +646,7 @@ class ScanFragment : Fragment() {
      */
     private fun bindCameraUseCases() {
 
-        // Get screen metrics used to setup camera for full screen resolution
+        // Get screen metrics used to set up camera for full screen resolution
         val metrics = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
             val metrics: WindowMetrics = requireContext().getSystemService(WindowManager::class.java).currentWindowMetrics
             Size(metrics.bounds.width(), metrics.bounds.height())
@@ -722,8 +723,8 @@ class ScanFragment : Fragment() {
                 Toast.LENGTH_LONG
             ).show()
         }
-        if (!lookupISBNs(codes) { scanViewModel.lookup.lookupISBN(requireActivity() as BookCredentials, it) } &&
-            !lookupISBNs(codes) { scanViewModel.lookup.generalLookup(requireActivity() as BookCredentials, it, 0, 20) }) {
+        if (!lookupISBNs(codes) { scanViewModel.lookup.lookupISBN(requireActivity() as AuthHelper, it) } &&
+            !lookupISBNs(codes) { scanViewModel.lookup.lookupGeneral(requireActivity() as AuthHelper, it, 20) }) {
             // If we got here we didn't find anything
             Toast.makeText(
                 context,
@@ -744,8 +745,8 @@ class ScanFragment : Fragment() {
             else {
                 // Lookup the series in the database
                 repo.findSeriesBySeriesId(series.seriesId)?: run {
-                    // We didn't find it, so look up the series on google books
-                    scanViewModel.lookup.getSeries(requireActivity() as BookCredentials, series.seriesId)
+                    // We didn't find it, so look up the series on Google books
+                    book.book.sourceId?.let { scanViewModel.lookup.getSeries(requireActivity() as AuthHelper, it, series.seriesId) }
                 }
             }
         }
@@ -759,20 +760,20 @@ class ScanFragment : Fragment() {
     /**
      * Lookup a book using isbn
      * @param codes The ISBNs to use for the lookup
-     * @param lookup A callback to lookup each ISBN
+     * @param lookup A callback to look up each ISBN
      * @return True if a book was found. False otherwise
      */
-    private suspend fun lookupISBNs(codes: Sequence<String>, lookup: suspend (isbn: String) -> GoogleQueryPagingSource.LookupResult<BookAndAuthors>?): Boolean {
+    private suspend fun lookupISBNs(codes: Sequence<String>, lookup: suspend (isbn: String) -> BookSource.QueryPagingSource<BookAndAuthors, Any>?): Boolean {
         // Look through the codes we found
         for (isbn in codes) {
             try {
                 // Lookup using isbn
                 val result = lookup(isbn)
-                if (result == null || result.list.isEmpty())
+                if (result == null || result.firstResult.list.isEmpty())
                     continue
 
                 // Select a book from the ones we found
-                val array = selectBook(result.list, isbn, result.itemCount, false)
+                val array = selectBook(result, false)
                 if (array.isNotEmpty()) {
                     val book = array.valueAt(0)
                     // When a book is selected, set the title
@@ -793,11 +794,11 @@ class ScanFragment : Fragment() {
                     // Stop looking
                     return true
                 }
-            } catch (e: GoogleBookLookup.LookupException) {
+            } catch (e: BookSource.LookupException) {
                 // Display and error if we found one
                 Toast.makeText(
                     context,
-                    "Error finding book: $e",
+                    "Error finding book: ${e.message}",
                     Toast.LENGTH_LONG
                 ).show()
             } catch(_: OAuth.AuthException) {
@@ -837,10 +838,9 @@ class ScanFragment : Fragment() {
                 }
 
                 // Lookup using title and/or author
-                val spec = scanViewModel.lookup.getTitleAuthorQuery(title, author)
-                val result = scanViewModel.lookup.generalLookup(requireActivity() as BookCredentials, spec)
+                val result = scanViewModel.lookup.lookupTitleAuthor(requireActivity() as AuthHelper, title, author)
                 // If we still didn't find anything, stop
-                if (result == null || result.list.isEmpty()) {
+                if (result.firstResult.list.isEmpty()) {
                     Toast.makeText(
                         context,
                         requireContext().resources.getString(R.string.no_books_found),
@@ -850,7 +850,7 @@ class ScanFragment : Fragment() {
                 }
 
                 // Select books from the ones we found
-                val array = selectBook(result.list, spec, result.itemCount, true)
+                val array = selectBook(result, true)
                 // Deselect all
                 booksViewModel.selection.selectAll(false)
                 for (i in 0 until array.size) {
@@ -860,11 +860,11 @@ class ScanFragment : Fragment() {
                 }
             } catch(_: OAuth.AuthException) {
                 OAuth.toastAuthError(requireContext())
-            } catch (e: GoogleBookLookup.LookupException) {
+            } catch (e: BookSource.LookupException) {
                 // Display and error if we found one
                 Toast.makeText(
                     context,
-                    "Error finding book: $e",
+                    "Error finding book: ${e.message}",
                     Toast.LENGTH_LONG
                 ).show()
             }
@@ -873,7 +873,7 @@ class ScanFragment : Fragment() {
 
     /**
      *  [androidx.camera.core.ImageAnalysis] requires enum value of
-     *  [androidx.camera.core.AspectRatio]. Currently it has values of 4:3 & 16:9.
+     *  [androidx.camera.core.AspectRatio]. Currently, it has values of 4:3 & 16:9.
      *
      *  Detecting the most suitable ratio for dimensions provided in @params by counting absolute
      *  of preview ratio to one of the provided values.
@@ -891,7 +891,7 @@ class ScanFragment : Fragment() {
     }
 
     /**
-     * Start auto focus for the camera
+     * Start autofocus for the camera
      */
     private suspend fun focus(retries: Int = 3): Boolean {
         if (focusing)
@@ -929,13 +929,13 @@ class ScanFragment : Fragment() {
                             if (attempts >= retries)
                                 return@withContext false
                             ++attempts
-                            // Start the auto focus
+                            // Start the autofocus
                             val result = cam.cameraControl.startFocusAndMetering(buildAction())
                         } while (result.get()?.isFocusSuccessful != true)
                         true        // Focused
                     }
                 } else
-                    true        // Assume focused if auto-focus isn't supported
+                    true        // Assume focused if autofocus isn't supported
             } catch (_: CameraInfoUnavailableException) {
                 // Log.d(TAG, "cannot access camera", e)
                 false
@@ -951,7 +951,7 @@ class ScanFragment : Fragment() {
      */
     private suspend fun capture(): ImageProxy? {
         return imageCapture?.let {cap ->
-            suspendCoroutine { cont ->
+            suspendCancellableCoroutine { cont ->
                 try {
                     cap.takePicture(
                         Dispatchers.IO.asExecutor(),
@@ -1344,7 +1344,7 @@ class ScanFragment : Fragment() {
                         term.clear()
                     }
                 } else if (ch == '"') {
-                    // If we get a quote the we start a quoted section
+                    // If we get a quote we start a quoted section
                     if (i < trim.length) {
                         // "" just becomes a single unquoted character
                         if (trim[i] == '"') {
@@ -1400,7 +1400,7 @@ class ScanFragment : Fragment() {
             job = job?: scope.launch {
                 while (changed) {
                     changed = false
-                    delay(750)
+                    delay(750.milliseconds)
                 }
 
                 // parse the filter and notify that the data set has changed
@@ -1419,22 +1419,19 @@ class ScanFragment : Fragment() {
     }
 
     /**
-     * Select a book from a google query
-     * @param list List of books in first page returned from the book query
-     * @param spec query used to get the page of books
-     * @param totalItems Total number of books the query found
+     * Select a book from a Google query
+     * @param pagingSource The paging source for the books
      */
-    private suspend fun selectBook(list: List<BookAndAuthors>, spec: String, totalItems: Int, isMulti: Boolean): SparseArray<BookAndAuthors> {
+    private suspend fun selectBook(pagingSource: BookSource.QueryPagingSource<BookAndAuthors, Any>, isMulti: Boolean): SparseArray<BookAndAuthors> {
         return coroutineScope {
-            if (list.size == 1 && !isMulti) {
+            if (pagingSource.firstResult.list.size == 1 && !isMulti) {
                 // If the query resulted in a single book, then select it
                 return@coroutineScope SparseArray<BookAndAuthors>(1).also {
-                    it.put(0, list[0])
+                    it.put(0, pagingSource.firstResult.list[0])
                 }
             }
             // Get the page and item counts
-            val pageCount = list.size
-            val itemCount = if (totalItems > 0) totalItems else pageCount
+            val pageCount = pagingSource.firstResult.list.size
             // This is where we keep the pager job
             var pagerJob: Job? = null
             // Setup separate thumbnails for this query
@@ -1559,7 +1556,7 @@ class ScanFragment : Fragment() {
                     val pager = Pager(
                         config
                     ) {
-                        scanViewModel.lookup.generalLookupPaging(requireActivity() as BookCredentials, spec, itemCount, list)
+                        pagingSource
                     }
                     val flow = pager.flow.cachedIn(scanViewModel.viewModelScope)
                         .combine(filterFlow) {data, b ->

@@ -24,7 +24,7 @@ import androidx.paging.PagingConfig
 import androidx.paging.cachedIn
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
-import com.github.cleveard.bibliotech.BookCredentials
+import com.github.cleveard.bibliotech.AuthHelper
 import com.github.cleveard.bibliotech.R
 import com.github.cleveard.bibliotech.db.BookAndAuthors
 import com.github.cleveard.bibliotech.db.Bookshelf
@@ -75,9 +75,9 @@ class BookshelvesFragment : Fragment() {
     ): View {
         // Inflate the layout for this fragment
         val content = inflater.inflate(R.layout.fragment_bookshelves, container, false)
-        // Setup the bookshelf recycler view
+        // Set up the bookshelf recycler view
         setupRecyclerView(content)
-        // Setup the fragment action menu. This fragment creates a separate toolbar
+        // Set up the fragment action menu. This fragment creates a separate toolbar
         // for its action menu
         setupActionMenu()
 
@@ -92,12 +92,12 @@ class BookshelvesFragment : Fragment() {
 
         shelvesViewModel.viewModelScope.launch {
             // Make sure we are logged in
-            if (GoogleBookLoginFragment.login(this@BookshelvesFragment) == GoogleBookLoginFragment.LoginResult.SUCCEEDED) {
+            if (GoogleBookLoginFragment.login(this@BookshelvesFragment, shelvesViewModel.lookup) == GoogleBookLoginFragment.LoginResult.SUCCEEDED) {
                 // Update the bookshelf list, but no books within the shelf.
                 shelvesViewModel.viewModelScope.launch {
                     try {
                         shelvesViewModel.refreshBookshelves(
-                            requireActivity() as BookCredentials,
+                            requireActivity() as AuthHelper,
                             BookshelvesViewModel.RefreshBooks.NEVER
                         ) { conflicts, addedToShelfCount ->
                             handleConflicts(this, conflicts, addedToShelfCount)
@@ -120,10 +120,10 @@ class BookshelvesFragment : Fragment() {
     }
 
     /**
-     * Setup the recycler view for tags
+     * Set up the recycler view for tags
      */
     private fun setupRecyclerView(content: View) {
-        // Setup the pager for the tag recycler view
+        // Set up the pager for the tag recycler view
         val config = PagingConfig(pageSize = 20)
         val pager = Pager(
             config
@@ -150,7 +150,7 @@ class BookshelvesFragment : Fragment() {
                     1
                 return if (clearShelf > 0)
                     shelvesViewModel.toggleTagAndBookshelfLink(
-                        requireActivity() as BookCredentials,
+                        requireActivity() as AuthHelper,
                         shelf,
                         clearShelf > 1,
                         if (clearShelf > 1) ProgressDialog() else null)
@@ -162,7 +162,7 @@ class BookshelvesFragment : Fragment() {
                 ProgressDialog().run {
                     try {
                         shelvesViewModel.refreshShelfAndBooks(
-                            requireActivity() as BookCredentials,
+                            requireActivity() as AuthHelper,
                             shelf,
                             BookshelvesViewModel.RefreshBooks.ALWAYS,
                             it
@@ -175,7 +175,7 @@ class BookshelvesFragment : Fragment() {
                 }
             }
         }
-        // Setup the flow for the pager
+        // Set up the flow for the pager
         val flow = pager.flow
             .cachedIn(shelvesViewModel.viewModelScope)
         pagerJob = shelvesViewModel.viewModelScope.launch {
@@ -201,7 +201,7 @@ class BookshelvesFragment : Fragment() {
                     ProgressDialog().run {
                         try {
                             shelvesViewModel.refreshBookshelves(
-                                requireActivity() as BookCredentials,
+                                requireActivity() as AuthHelper,
                                 BookshelvesViewModel.RefreshBooks.IF_OUT_OF_DATE,
                                 it
                             ) { conflicts, addedToShelf ->
@@ -230,7 +230,7 @@ class BookshelvesFragment : Fragment() {
         return true
     }
         /**
-     * Setup the action menu in a separate toolbar
+     * Set up the action menu in a separate toolbar
      */
     private fun setupActionMenu() {
         shelvesViewModel.undoList.observe(viewLifecycleOwner) { }
@@ -280,7 +280,7 @@ class BookshelvesFragment : Fragment() {
                 Lifecycle.State.RESUMED
             )
             addMenuProvider(
-                LoginMenuProvider(this, shelvesViewModel.viewModelScope),
+                LoginMenuProvider(this, shelvesViewModel.lookup, shelvesViewModel.viewModelScope),
                 viewLifecycleOwner,
                 Lifecycle.State.RESUMED
             )
@@ -290,7 +290,7 @@ class BookshelvesFragment : Fragment() {
     /**
      * Handle conflicts for when refreshing books in shelves
      * @param conflictsArg The list of books conflicting
-     * @param addedToShelfCount The number of books in the list the were added to the shelf
+     * @param addedToShelfCount The number of books in the list that were added to the shelf
      */
     suspend fun handleConflicts(shelf: Bookshelf, conflictsArg: List<BookAndAuthors>, addedToShelfCount: Int): Boolean {
         return coroutineScope {
@@ -507,7 +507,7 @@ class BookshelvesFragment : Fragment() {
             AlertDialog.Builder(requireContext())
                 .setView(contentView)
                 .setCancelable(false)
-                .setPositiveButton(R.string.cancel) { dialog, which -> cancel() }
+                .setPositiveButton(R.string.cancel) { _, _ -> cancel() }
                 .setOnCancelListener {
                     canceled = true
                 }
