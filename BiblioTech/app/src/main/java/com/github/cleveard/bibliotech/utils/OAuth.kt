@@ -47,7 +47,7 @@ abstract class OAuth(
     private val clientId: String,
     private val redirectUri: String,
     preferenceKey: String
-): BookCredentials<String> {
+): BookCredentials {
     // Coder/Decoder for the AuthState
     private val tokenKey = EncryptedPreferences.stringKey(preferenceKey)
     // Lazy creation of encrypted preferences
@@ -229,7 +229,7 @@ abstract class OAuth(
      * @return The return value of action
      */
     @Throws(AuthException::class)
-    override suspend fun <T> execute(action: suspend (token:String?) -> T): T {
+    suspend fun <T> execute(action: suspend (token:String?) -> T): T {
         val result = suspendCancellableCoroutine {
             // Get the token, refresh if needed
             authState.performActionWithFreshTokens(authService) { token, id, ex ->

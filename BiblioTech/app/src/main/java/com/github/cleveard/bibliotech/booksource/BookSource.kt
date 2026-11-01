@@ -28,9 +28,8 @@ import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Interface for handling credentials
- * @param Token The type used for tokens passed to the server in execute()
  */
-interface BookCredentials<Token> {
+interface BookCredentials {
     /**
      * Authorize the credentials
      * @return True if the credentials are authorized
@@ -44,13 +43,6 @@ interface BookCredentials<Token> {
      * @return A Pair with the response code and response
      */
     suspend fun logout(helper: AuthHelper, revoke: Boolean): Pair<Int, String?>
-
-    /**
-     * Run an action with the access token for the credentials
-     * @param action The action to run, whose only argument is the access token
-     * @return The return value of the action
-     */
-    suspend fun <T> execute(action: suspend (token: Token?) -> T): T
 
     /** True if the credentials are authorized */
     val isAuthorized: Boolean
@@ -73,9 +65,9 @@ internal class BookSourceManager(app: Application) {
     }
 
     // Get the source by index
-    operator fun get(key: Int): BookSource<*> = sources[key]
+    operator fun get(key: Int): BookSource = sources[key]
     // Get the source by name
-    operator fun get(key: String?): BookSource<*>? = sources.firstOrNull { it.sourceId == key }
+    operator fun get(key: String?): BookSource? = sources.firstOrNull { it.sourceId == key }
     // The number of sources we have
     val size: Int
         get() = sources.size
@@ -130,7 +122,7 @@ internal class BookSourceManager(app: Application) {
      * The book sources are queried in order until a non-empty result is found.
      * The QueryPagingSource returns books only from that source.
      */
-    private suspend fun queryAllSources(query: suspend BookSource<*>.() -> QueryPagingSource<BookAndAuthors, Any>?): QueryPagingSource<BookAndAuthors, Any> {
+    private suspend fun queryAllSources(query: suspend BookSource.() -> QueryPagingSource<BookAndAuthors, Any>?): QueryPagingSource<BookAndAuthors, Any> {
         // Keep track of failures which we add to the exception if every source fails
         val causes = mutableListOf<Throwable>()
         // If we get an empty response, that is not a failure
@@ -255,7 +247,7 @@ internal class BookSourceManager(app: Application) {
      * @param source The id of the source
      * @return The return value of the action
      */
-    private suspend fun <T> executeOnSource(source: String?, action: suspend BookSource<*>.() -> T): T {
+    private suspend fun <T> executeOnSource(source: String?, action: suspend BookSource.() -> T): T {
         // Find the book source
         return sources.firstOrNull {
             it.sourceId == source
@@ -270,7 +262,7 @@ internal class BookSourceManager(app: Application) {
 
     companion object {
         /** The list or known sources */
-        private val sources = mutableListOf<BookSource<*>>()
+        private val sources = mutableListOf<BookSource>()
 
         /**
          * Add sources to the BookSourceManager
@@ -293,12 +285,12 @@ internal class BookSourceManager(app: Application) {
                                 (it.parameters[0].type.classifier as? KClass<*>)?.isSubclassOf(Application::class) == true
                         }?.let {
                             // Construct source and add to sources
-                            sources.add(it.call(app) as BookSource<*>)
+                            sources.add(it.call(app) as BookSource)
                         } ?: c.constructors.firstOrNull {
                             it.parameters.isEmpty()
                         }?.let {
                             // Construct source and add to sources
-                            sources.add(it.call() as BookSource<*>)
+                            sources.add(it.call() as BookSource)
                         }?: throw InvalidSourceException("Source class not valid", c.simpleName)
                     }
                 } else
@@ -310,11 +302,10 @@ internal class BookSourceManager(app: Application) {
 
 /**
  * Abstract class for BookSource
- * @param Token The type used for tokens passed to the server in execute()
  * The main reason this is abstract and not an interface, is because
  * of the way kotlin handles nested classes in subclasses versus implementations
  */
-internal abstract class BookSource<Token> {
+internal abstract class BookSource {
 
     /**
      * Base class for exceptions thrown when a book source operation fails
@@ -440,7 +431,7 @@ internal abstract class BookSource<Token> {
          * @param callback A lambda that runs the request
          * @return The return value of callback
          */
-        suspend fun <T> execute(callback: suspend (token: Token?) -> T): T {
+        suspend fun <T> execute(callback: suspend () -> T): T {
             var addedDelay = 0L
             // Switch to an IO thread
             return withContext(Dispatchers.IO) {
@@ -457,10 +448,8 @@ internal abstract class BookSource<Token> {
                         synchronized(this@RateLimit) {
                             requests.addLast(Calendar.getInstance().timeInMillis)
                         }
-                        // Get the auth token and run the request
-                        result = auth.execute {
-                            callback(it)
-                        }
+                        // Run the request
+                        result = callback()
                         break
                     } catch (e: SocketTimeoutException) {
                         // Allow for a couple of timeouts while debugging
@@ -542,7 +531,7 @@ internal abstract class BookSource<Token> {
     /**
      * The current credentials for the source
      */
-    abstract val auth: BookCredentials<Token>
+    abstract val auth: BookCredentials
 
     /**
      * Find books using the ISBN

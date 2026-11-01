@@ -22,7 +22,7 @@ import kotlinx.coroutines.launch
  */
 internal open class LoginMenuProvider(private val activity: Activity, lookup: BookSourceManager, private val scope: CoroutineScope): MenuProvider {
     // Get the credentials for Google books
-    private val auth: BookCredentials<*>? = lookup[GoogleBookLookup.kSourceId]?.auth
+    private val auth: BookCredentials? = lookup[GoogleBookLookup.kSourceId]?.auth
 
     /** @inheritDoc */
     override fun onPrepareMenu(menu: Menu) {

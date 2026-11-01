@@ -30,7 +30,7 @@ import com.google.api.services.books.v1.Books as BooksService
  * Class used to query books on books.google.com
  * Constructor is private because all methods are in the companion object
  */
-internal class GoogleBookLookup(private val application: Application): BookSource<String>() {
+internal class GoogleBookLookup(private val application: Application): BookSource() {
 
     /** Credentials for Google books */
     override val auth: OAuth = GoogleBooksOAuth(application.applicationContext)
@@ -194,7 +194,9 @@ internal class GoogleBookLookup(private val application: Application): BookSourc
         if (auth.isAuthorized) {
             try {
                 // Execute the action on Google books
-                return rateLimit.execute(action)
+                return rateLimit.execute {
+                    auth.execute { action(it) }
+                }
             } catch (_: OAuth.AuthException) {
                 // Authorization exception, log this device out of Google books
                 logout(helper, false)
@@ -206,7 +208,9 @@ internal class GoogleBookLookup(private val application: Application): BookSourc
         if (!login(helper))
             throw OAuth.AuthException("Token refresh failed", auth.authorizationException)
         // Retry the action after we are logged in
-        return rateLimit.execute(action)
+        return rateLimit.execute {
+            auth.execute { action(it) }
+        }
     }
 
     /** @inheritDoc */
