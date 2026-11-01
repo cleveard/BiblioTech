@@ -2,3 +2,13 @@ include ':app'
 rootProject.name='BiblioTech'
 include ':annotations'
 include ':codegen'
+
+dependencyResolutionManagement {
+    repositories {
+        mavenCentral()
+    }
+
+    versionCatalogs {
+        create("ktorLibs").from("io.ktor:ktor-version-catalog:3.6.1")
+    }
+}
