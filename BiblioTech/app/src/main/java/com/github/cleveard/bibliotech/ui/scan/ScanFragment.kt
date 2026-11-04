@@ -71,6 +71,7 @@ import com.github.cleveard.bibliotech.BookStats
 import com.github.cleveard.bibliotech.KEY_EVENT_ACTION
 import com.github.cleveard.bibliotech.KEY_EVENT_EXTRA
 import com.github.cleveard.bibliotech.R
+import com.github.cleveard.bibliotech.booksource.BookCredentials
 import com.github.cleveard.bibliotech.db.AuthorEntity
 import com.github.cleveard.bibliotech.db.BookAndAuthors
 import com.github.cleveard.bibliotech.db.BookDatabase
@@ -801,8 +802,8 @@ class ScanFragment : Fragment() {
                     "Error finding book: ${e.message}",
                     Toast.LENGTH_LONG
                 ).show()
-            } catch(_: OAuth.AuthException) {
-                OAuth.toastAuthError(requireContext())
+            } catch(_: BookCredentials.AuthException) {
+                BookCredentials.toastAuthError(requireContext())
             }
         }
 
@@ -858,8 +859,8 @@ class ScanFragment : Fragment() {
                     // Add the book to the database
                     addBook(book)
                 }
-            } catch(_: OAuth.AuthException) {
-                OAuth.toastAuthError(requireContext())
+            } catch(_: BookCredentials.AuthException) {
+                BookCredentials.toastAuthError(requireContext())
             } catch (e: BookSource.LookupException) {
                 // Display and error if we found one
                 Toast.makeText(

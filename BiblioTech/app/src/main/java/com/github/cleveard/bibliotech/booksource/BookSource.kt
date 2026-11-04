@@ -1,15 +1,19 @@
 package com.github.cleveard.bibliotech.booksource
 
 import android.app.Application
+import android.content.Context
 import android.os.Debug
+import android.widget.Toast
 import androidx.paging.PagingSource
 import androidx.paging.PagingState
 import com.github.cleveard.bibliotech.AuthHelper
+import com.github.cleveard.bibliotech.R
 import com.github.cleveard.bibliotech.booksource.BookSource.QueryPagingSource
 import com.github.cleveard.bibliotech.booksource.BookSource.BookSourceException
 import com.github.cleveard.bibliotech.booksource.BookSource.LookupException
 import com.github.cleveard.bibliotech.booksource.BookSource.InvalidSourceException
 import com.github.cleveard.bibliotech.booksource.gb.GoogleBookLookup
+import com.github.cleveard.bibliotech.booksource.ol.OpenLibraryBookLookup
 import com.github.cleveard.bibliotech.db.BookAndAuthors
 import com.github.cleveard.bibliotech.db.Bookshelf
 import com.github.cleveard.bibliotech.db.SeriesEntity
@@ -22,8 +26,6 @@ import java.net.SocketTimeoutException
 import java.util.Calendar
 import kotlin.math.roundToInt
 import kotlin.random.Random
-import kotlin.reflect.KClass
-import kotlin.reflect.full.isSubclassOf
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
@@ -46,6 +48,23 @@ interface BookCredentials {
 
     /** True if the credentials are authorized */
     val isAuthorized: Boolean
+
+    /**
+     * Exception attempting to authorize
+     * @param msg A message for the error
+     * @param cause An exception that caused the error
+     */
+    class AuthException(msg: String? = null, cause: Throwable? = null): Exception(msg, cause)
+
+    companion object {
+        /**
+         * Utility to show a Toast with an authorization error message
+         */
+        fun toastAuthError(context: Context) {
+            Toast.makeText(context, R.string.auth_error, Toast.LENGTH_LONG)
+                .show()
+        }
+    }
 }
 
 /**
@@ -58,10 +77,8 @@ internal class BookSourceManager(app: Application) {
 
     init {
         // Add the sources we know about to the manager
-        addSource(app,
-            GoogleBookLookup::class,
-            //OpenLibraryBookLookup::class
-        )
+        //addGoogleBooks(app)
+        addOpenLibrary(app)
     }
 
     // Get the source by index
@@ -265,36 +282,22 @@ internal class BookSourceManager(app: Application) {
         private val sources = mutableListOf<BookSource>()
 
         /**
-         * Add sources to the BookSourceManager
+         * Add Google books source to the BookSourceManager
          * @param app The application object
-         * @param clazz The KClass for each book source to be added.
-         *               The book source class must have a constructor
-         *               with no parameters or a single application parameter.
          */
-        private fun addSource(app: Application, vararg clazz: KClass<*>) {
-            // Add each source argument
-            for (c in clazz) {
-                // Make sure the class is a subclass of BookSource
-                if (c.isSubclassOf(BookSource::class)) {
-                    // If the source is already in sources, then skip it
-                    if (sources.find { c.isInstance(it) } == null) {
-                        // Find a constructor for the source. First look
-                        // for a constructor with a single application
-                        c.constructors.firstOrNull {
-                            it.parameters.size == 1 &&
-                                (it.parameters[0].type.classifier as? KClass<*>)?.isSubclassOf(Application::class) == true
-                        }?.let {
-                            // Construct source and add to sources
-                            sources.add(it.call(app) as BookSource)
-                        } ?: c.constructors.firstOrNull {
-                            it.parameters.isEmpty()
-                        }?.let {
-                            // Construct source and add to sources
-                            sources.add(it.call() as BookSource)
-                        }?: throw InvalidSourceException("Source class not valid", c.simpleName)
-                    }
-                } else
-                    throw InvalidSourceException("Source class not valid", c.simpleName)
+        private fun addGoogleBooks(app: Application) {
+            if (sources.find { it as? GoogleBookLookup != null } == null) {
+                sources.add(GoogleBookLookup(app))
+            }
+        }
+
+        /**
+         * Add Open Library books source to the BookSourceManager
+         * @param app The application object
+         */
+        private fun addOpenLibrary(app: Application) {
+            if (sources.find { it as? OpenLibraryBookLookup != null } == null) {
+                sources.add(OpenLibraryBookLookup(app))
             }
         }
     }

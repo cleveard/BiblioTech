@@ -2,12 +2,10 @@ package com.github.cleveard.bibliotech.utils
 
 import android.content.Context
 import android.content.Intent
-import android.widget.Toast
 import androidx.core.net.toUri
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.emptyPreferences
 import com.github.cleveard.bibliotech.AuthHelper
-import com.github.cleveard.bibliotech.R
 import com.github.cleveard.bibliotech.booksource.BookCredentials
 import com.google.api.client.http.HttpResponseException
 import kotlinx.coroutines.Dispatchers
@@ -240,14 +238,14 @@ abstract class OAuth(
         save()
         // If we got an exception, then pass it on
         if (result.third != null)
-            throw AuthException("Not authorized", result.third)
+            throw BookCredentials.AuthException("Not authorized", result.third)
         try {
             // Run the action with the token
             return action(result.first)
         } catch (e: HttpResponseException) {
             // If we got an unauthorized exception, the let the caller know
             if (e.statusCode == HttpURLConnection. HTTP_UNAUTHORIZED)
-                throw AuthException("Request is unauthorized", e)
+                throw BookCredentials.AuthException("Request is unauthorized", e)
             // Otherwise pass the response on
             throw e
         }
@@ -264,15 +262,5 @@ abstract class OAuth(
             it.put(tokenKey, state.jsonSerializeString())
         }
         return state
-    }
-
-    companion object {
-        /**
-         * Utility to show a Toast with an authorization error message
-         */
-        fun toastAuthError(context: Context) {
-            Toast.makeText(context, R.string.auth_error, Toast.LENGTH_LONG)
-                .show()
-        }
     }
 }

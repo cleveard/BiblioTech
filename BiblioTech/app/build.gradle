@@ -62,6 +62,7 @@ android {
             buildConfigField "String", "GOOGLE_BOOKS_OAUTH_ID", "\"$System.env.GOOGLE_BOOKS_OAUTH_ID_RELEASE\""
             buildConfigField "String", "GOOGLE_BOOKS_REDIRECT_SCHEME", "\"$System.env.GOOGLE_BOOKS_REDIRECT_SCHEME_RELEASE\""
             buildConfigField "String", "GOOGLE_BOOKS_API_KEY", "\"$System.env.GOOGLE_BOOKS_API_KEY\""
+            buildConfigField "String", "OPEN_LIBRARY_EMAIL_ADDRESS", "\"$System.env.OPEN_LIBRARY_EMAIL_ADDRESS\""
         }
 
         debug {
@@ -74,6 +75,7 @@ android {
             buildConfigField "String", "GOOGLE_BOOKS_OAUTH_ID", "\"$System.env.GOOGLE_BOOKS_OAUTH_ID_DEBUG\""
             buildConfigField "String", "GOOGLE_BOOKS_REDIRECT_SCHEME", "\"$System.env.GOOGLE_BOOKS_REDIRECT_SCHEME_DEBUG\""
             buildConfigField "String", "GOOGLE_BOOKS_API_KEY", "\"$System.env.GOOGLE_BOOKS_API_KEY\""
+            buildConfigField "String", "OPEN_LIBRARY_EMAIL_ADDRESS", "\"$System.env.OPEN_LIBRARY_EMAIL_ADDRESS\""
         }
     }
     sourceSets {
@@ -166,6 +168,9 @@ dependencies {
     implementation "org.slf4j:slf4j-android:1.7.36"
 
     implementation ktorLibs.client.core
+    implementation ktorLibs.client.contentNegotiation
+    implementation ktorLibs.serialization.kotlinx.json
+    implementation ktorLibs.client.cio
 
     implementation 'com.github.android:renderscript-intrinsics-replacement-toolkit:b6363490c3'
 }

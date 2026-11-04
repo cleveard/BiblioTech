@@ -12,6 +12,7 @@ BiblioTech Android App - An application for tracking books
   - **GOOGLE_BOOKS_OAUTH_ID_RELEASE** whose value is the OAuth id you got for Google Books for the release application.
   - **GOOGLE_BOOKS_REDIRECT_SCHEME_DEBUG** whose value is the OAuth id you got for Google Books for the debug application, but in reverse DNS notation. So if the id is 123.apps.googleusercontent.com this variable should be set to com.googleusercontent.apps.123. This one is separate from **GOOGLE_BOOKS_OAUTH_ID_DEBUG** because it needs to be set from the environment in the AndroidManifest. *TODO: Use only this variable and convert it to the GOOGLE_BOOKS_OAUTH_ID value.*
   - **GOOGLE_BOOKS_REDIRECT_SCHEME_RELEASE** whose value is the OAuth id you got for Google Books for the release application, but in reverse DNS notation. So if the id is 123.apps.googleusercontent.com this variable should be set to com.googleusercontent.apps.123. This one is separate from **GOOGLE_BOOKS_OAUTH_ID_RELEASE** because it needs to be set from the environment in the AndroidManifest. *TODO: Use only this variable and convert it to the GOOGLE_BOOKS_OAUTH_ID value.*
+  - **OPEN_LIBRARY_EMAIL_ADDRESS** whose value is the email address you want in the User-Agent on requests sent to openlibrary.org
 - Add these variables to ~/.gradle/gradle.properties
 >**BIBLIOTECH_KEY_PASSWORD**=*Your-key-password*<br>
 >**BIBLIOTECH_SIGN_STORE_FILE**=*Path-to-your-keystore*<br>

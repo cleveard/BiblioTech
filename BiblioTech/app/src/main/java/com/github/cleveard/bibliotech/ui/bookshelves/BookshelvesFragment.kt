@@ -26,6 +26,7 @@ import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.github.cleveard.bibliotech.AuthHelper
 import com.github.cleveard.bibliotech.R
+import com.github.cleveard.bibliotech.booksource.BookCredentials
 import com.github.cleveard.bibliotech.db.BookAndAuthors
 import com.github.cleveard.bibliotech.db.Bookshelf
 import com.github.cleveard.bibliotech.db.BookshelfAndTag
@@ -102,8 +103,8 @@ class BookshelvesFragment : Fragment() {
                         ) { conflicts, addedToShelfCount ->
                             handleConflicts(this, conflicts, addedToShelfCount)
                         }
-                    } catch (_: OAuth.AuthException) {
-                        OAuth.toastAuthError(requireContext())
+                    } catch (_: BookCredentials.AuthException) {
+                        BookCredentials.toastAuthError(requireContext())
                     }
                 }
             }
@@ -169,8 +170,8 @@ class BookshelvesFragment : Fragment() {
                         ) { conflicts, addedToShelfCount ->
                             handleConflicts(this, conflicts, addedToShelfCount)
                         }
-                    } catch (_: OAuth.AuthException) {
-                        OAuth.toastAuthError(requireContext())
+                    } catch (_: BookCredentials.AuthException) {
+                        BookCredentials.toastAuthError(requireContext())
                     }
                 }
             }
@@ -207,8 +208,8 @@ class BookshelvesFragment : Fragment() {
                             ) { conflicts, addedToShelf ->
                                 handleConflicts(this, conflicts, addedToShelf)
                             }
-                        } catch (_: OAuth.AuthException) {
-                            OAuth.toastAuthError(requireContext())
+                        } catch (_: BookCredentials.AuthException) {
+                            BookCredentials.toastAuthError(requireContext())
                         }
                     }
                 }

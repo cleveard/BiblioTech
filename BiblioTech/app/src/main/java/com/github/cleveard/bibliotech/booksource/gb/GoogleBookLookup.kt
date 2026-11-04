@@ -7,6 +7,7 @@ import androidx.paging.PagingState
 import com.github.cleveard.bibliotech.AuthHelper
 import com.github.cleveard.bibliotech.BuildConfig
 import com.github.cleveard.bibliotech.R
+import com.github.cleveard.bibliotech.booksource.BookCredentials
 import com.github.cleveard.bibliotech.db.*
 import com.github.cleveard.bibliotech.utils.OAuth
 import com.github.cleveard.bibliotech.booksource.applicationNameAndVersion
@@ -197,7 +198,7 @@ internal class GoogleBookLookup(private val application: Application): BookSourc
                 return rateLimit.execute {
                     auth.execute { action(it) }
                 }
-            } catch (_: OAuth.AuthException) {
+            } catch (_: BookCredentials.AuthException) {
                 // Authorization exception, log this device out of Google books
                 logout(helper, false)
             }
@@ -206,7 +207,7 @@ internal class GoogleBookLookup(private val application: Application): BookSourc
         // We shouldn't be logged in at this point. Try to log in again
         // Throw an exception if we can't log in
         if (!login(helper))
-            throw OAuth.AuthException("Token refresh failed", auth.authorizationException)
+            throw BookCredentials.AuthException("Token refresh failed", auth.authorizationException)
         // Retry the action after we are logged in
         return rateLimit.execute {
             auth.execute { action(it) }

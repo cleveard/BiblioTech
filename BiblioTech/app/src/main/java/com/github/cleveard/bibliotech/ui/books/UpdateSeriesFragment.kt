@@ -15,7 +15,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.viewModelScope
 import com.github.cleveard.bibliotech.AuthHelper
 import com.github.cleveard.bibliotech.R
-import com.github.cleveard.bibliotech.booksource.BookSource
+import com.github.cleveard.bibliotech.booksource.BookCredentials
 import com.github.cleveard.bibliotech.booksource.BookSourceManager
 import com.github.cleveard.bibliotech.booksource.gb.GoogleBookLookup
 import com.github.cleveard.bibliotech.db.BookAndAuthors
@@ -169,8 +169,8 @@ internal class UpdateSeriesFragment : Fragment() {
                                         }
                                     }
                                 }
-                            } catch (_: OAuth.AuthException) {
-                                OAuth.toastAuthError(requireContext())
+                            } catch (_: BookCredentials.AuthException) {
+                                BookCredentials.toastAuthError(requireContext())
                             }
                         }
                     }
