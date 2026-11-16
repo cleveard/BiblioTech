@@ -81,14 +81,12 @@ import com.github.cleveard.bibliotech.db.TAGS_NAME_COLUMN
 import com.github.cleveard.bibliotech.db.TagEntity
 import com.github.cleveard.bibliotech.ui.books.BooksAdapter
 import com.github.cleveard.bibliotech.ui.books.BooksViewModel
-import com.github.cleveard.bibliotech.ui.gb.GoogleBookLoginFragment
 import com.github.cleveard.bibliotech.ui.tags.TagViewModel
 import com.github.cleveard.bibliotech.ui.tags.TagsFragment
 import com.github.cleveard.bibliotech.ui.widget.ChipBox
 import com.github.cleveard.bibliotech.ui.widget.LoginMenuProvider
 import com.github.cleveard.bibliotech.ui.widget.SettingsMenuProvider
 import com.github.cleveard.bibliotech.utils.GpuCompute
-import com.github.cleveard.bibliotech.utils.OAuth
 import com.github.cleveard.bibliotech.utils.ParentAccess
 import com.github.cleveard.bibliotech.utils.Thumbnails
 import com.github.cleveard.bibliotech.utils.coroutineAlert
@@ -466,11 +464,6 @@ class ScanFragment : Fragment() {
             } else {
                 view.findViewById<View>(R.id.scan_permissions).visibility = View.VISIBLE
             }
-        }
-
-        scanViewModel.viewModelScope.launch {
-            // Make sure we are logged in
-            GoogleBookLoginFragment.login(this@ScanFragment, scanViewModel.lookup)
         }
     }
 

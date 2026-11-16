@@ -1,9 +1,11 @@
 package com.github.cleveard.bibliotech.booksource.gb
 
 import android.app.Application
+import android.content.SharedPreferences
 import android.util.Log
 import android.widget.Toast
 import androidx.paging.PagingState
+import androidx.preference.PreferenceManager
 import com.github.cleveard.bibliotech.AuthHelper
 import com.github.cleveard.bibliotech.BuildConfig
 import com.github.cleveard.bibliotech.R
@@ -31,12 +33,24 @@ import com.google.api.services.books.v1.Books as BooksService
  * Class used to query books on books.google.com
  * Constructor is private because all methods are in the companion object
  */
-internal class GoogleBookLookup(private val application: Application): BookSource() {
+internal class GoogleBookLookup(private val application: Application): BookSource(
+    BookCredentials.AccessType.ALL_TYPES.mask
+) {
 
     /** Credentials for Google books */
     override val auth: OAuth = GoogleBooksOAuth(application.applicationContext)
     /** Source ID for Google books */
     override val sourceId: String = kSourceId
+    /** Listener for source enabled preference */
+    private val preferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { sharedPreferences, key ->
+        if (sharedPreferences != null && key == kEnabledKey)
+            isEnabled = sharedPreferences.getBoolean(key, true)
+    }
+    /** Book source enabled flag */
+    override var isEnabled: Boolean = PreferenceManager.getDefaultSharedPreferences(application).let {
+        it.registerOnSharedPreferenceChangeListener(preferenceListener)
+        it.getBoolean(kEnabledKey, true)
+    }
     /** Exponential Backoff for Google books */
     private val backoff = ExponentialBackoffWithJitter()
     /** Rate limiter for Google books */
@@ -93,13 +107,14 @@ internal class GoogleBookLookup(private val application: Application): BookSourc
         buildService(application)
     }
 
+    @Suppress("ConstPropertyName")
     companion object {
         /** The source id for Google books */
         const val kSourceId = "books.google.com"
         /** Format of a query by ISBN for Google books */
         private const val kISBNParameter = "isbn:%s"
-        // Google books stopped returning volujes when intitle or inauthor
-        // was used in a query. Search for the aurhor and title
+        // Google books stopped returning volumes when intitle or inauthor
+        // was used in a query. Search for the author and title
         // by including the strings in the query without intitle or inauthor
         // Revert this if the bug gets fixed
         /** Format of query by title on Google books */
@@ -120,6 +135,7 @@ internal class GoogleBookLookup(private val application: Application): BookSourc
         private const val kISBN_13 = "ISBN_13"
         /** String in Google books to identify ISBN 10 numbers */
         private const val kISBN_10 = "ISBN_10"
+        private const val kEnabledKey = "google_books_enabled"
         /**
          * This array is used to find a suitable image for the small thumbnail
          * We check each link in order until we find one that we can download
@@ -192,7 +208,7 @@ internal class GoogleBookLookup(private val application: Application): BookSourc
      */
     private suspend fun <T> execute(helper: AuthHelper, action: suspend (String?) -> T): T {
         // If we are authorized then try the action
-        if (auth.isAuthorized) {
+        if (auth.authorizedFor != 0) {
             try {
                 // Execute the action on Google books
                 return rateLimit.execute {

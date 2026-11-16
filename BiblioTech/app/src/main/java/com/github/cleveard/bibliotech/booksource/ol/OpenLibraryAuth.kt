@@ -33,8 +33,8 @@ class OpenLibraryAuth(context: Context): BookCredentials {
         return Pair(200, "")
     }
 
-    override val isAuthorized: Boolean
-        get() = true
+    override val authorizedFor: Int
+        get() = BookCredentials.AccessType.QUERY or BookCredentials.AccessType.SERIES
 }
 
 class OpenLibraryCookieStore(val context: Context): CookiesStorage {

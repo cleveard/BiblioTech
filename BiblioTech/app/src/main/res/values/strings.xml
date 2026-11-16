@@ -289,13 +289,27 @@
         <item>1</item>
     </string-array>
 
-    <string name="login">Login to Google Books</string>
-    <string name="logout">Logout from Google Books</string>
-    <string name="login_message">BiblioTech requires access to Google Books to collect data on your books and bookshelves.
-        BiblioTech cannot find books or series or manage bookshelves until you login.
-        \n\nYou can login now, or BiblioTech will ask you to login when it needs to access Google Books.
-        \n\nDo you want to allow access to Google Books?
+    <string name="enabled">Enabled</string>
+    <string name="login">Login</string>
+    <string name="logout">Logout</string>
+    <string name="revoke">Revoke Access</string>
+    <string name="google_books">Google Books Account</string>
+    <string name="login_message_google_books">BiblioTech uses access to Google Books to collect data on your books and bookshelves.
+        BiblioTech cannot find books or series or manage bookshelves using Google Books until you log in.
+        \n\nBiblioTech will ask you to login when it needs to access Google Books.
     </string>
+    <string name="logout_ok_google_books">Is it OK to logout of Google Books</string>
+    <string name="revoke_ok_google_books">Is it OK to revoke access to Google Books</string>
+    <string name="open_library">Open Library Account</string>
+    <string name="login_message_open_library">BiblioTech uses access to Open Library to collect data on your book lists.
+        BiblioTech cannot manage bookshelves using Open Library until you log in.
+        \n\nBiblioTech will ask you to login when it needs to access Open Library.
+    </string>
+    <string name="logout_ok_open_library">Is it OK to logout of Open Library</string>
+    <string name="revoke_ok_open_library">Is it OK to revoke access to Open Library</string>
+    <string name="book_source_order">Book Source Order</string>
+    <string name="logged_in">Logged into service</string>
+    <string name="logged_out">Logged out of service</string>
 
     <string name="start">Start</string>
     <string name="stop">Stop</string>
@@ -325,6 +339,6 @@
     <string name="clear_shelf_question">Do you also want to clear all books from this shelf?</string>
     <string name="add_tab">Safely edit in spreadsheet</string>
     <string name="revoke_failed">Token revocation failed with error %1$d - "%2$s"</string>
-    <string name="revoke">Revoke Access to Google Books</string>
     <string name="auth_error">You are not authorized to access Google Books.</string>
+    <string name="accounts">Accounts</string>
 </resources>

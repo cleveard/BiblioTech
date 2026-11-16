@@ -20,7 +20,8 @@
             app:destination="@id/exportImportFragment" />
         <action
             android:id="@+id/action_nav_books_to_settingsFragment"
-            app:destination="@id/settingsFragment" />
+            app:destination="@id/settingsFragment">
+        </action>
         <action
             android:id="@+id/action_nav_books_to_printFragment"
             app:destination="@id/printFragment" />
@@ -36,7 +37,8 @@
         tools:layout="@layout/scan_fragment" >
         <action
             android:id="@+id/action_nav_scan_to_settingsFragment"
-            app:destination="@id/settingsFragment" />
+            app:destination="@id/settingsFragment">
+        </action>
     </fragment>
     <fragment
         android:id="@+id/nav_bookshelvesFragment"
@@ -45,7 +47,8 @@
         tools:layout="@layout/fragment_bookshelves" >
         <action
             android:id="@+id/action_bookshelvesFragment_to_settingsFragment"
-            app:destination="@id/settingsFragment" />
+            app:destination="@id/settingsFragment">
+        </action>
     </fragment>
     <action
         android:id="@+id/filter_books"
@@ -72,7 +75,8 @@
     <fragment
         android:id="@+id/settingsFragment"
         android:name="com.github.cleveard.bibliotech.ui.settings.SettingsFragment"
-        android:label="@string/action_settings" />
+        android:label="@string/action_settings" >
+    </fragment>
     <fragment
         android:id="@+id/printFragment"
         android:name="com.github.cleveard.bibliotech.ui.print.PrintFragment"
@@ -84,10 +88,6 @@
             app:nullable="true"
             android:defaultValue="@null" />
     </fragment>
-    <dialog
-        android:id="@+id/googleBookLoginFragment"
-        android:name="com.github.cleveard.bibliotech.ui.gb.GoogleBookLoginFragment"
-        android:label="@string/login" />
     <fragment
         android:id="@+id/updateSeriesFragment"
         android:name="com.github.cleveard.bibliotech.ui.books.UpdateSeriesFragment"
@@ -95,7 +95,8 @@
         tools:layout="@layout/fragment_update_series" >
         <action
             android:id="@+id/action_updateSeriesFragment_to_settingsFragment"
-            app:destination="@id/settingsFragment" />
-    </fragment>
+            app:destination="@id/settingsFragment" >
+        </action>
+</fragment>
 
 </navigation>

@@ -1,9 +1,11 @@
 package com.github.cleveard.bibliotech.booksource.ol
 
 import android.app.Application
+import android.content.SharedPreferences
 import android.util.Log
 import android.widget.Toast
 import androidx.paging.PagingState
+import androidx.preference.PreferenceManager
 import com.github.cleveard.bibliotech.AuthHelper
 import com.github.cleveard.bibliotech.BuildConfig
 import com.github.cleveard.bibliotech.R
@@ -31,13 +33,24 @@ import java.util.Date
  * Class used to query books on openlibrary.org
  * Constructor is private because all methods are in the companion object
  */
-internal class OpenLibraryBookLookup(private val application: Application): BookSource() {
+internal class OpenLibraryBookLookup(private val application: Application): BookSource(
+    BookCredentials.AccessType.QUERY or BookCredentials.AccessType.SERIES
+) {
     override val auth = OpenLibraryAuth(application.applicationContext)
     /** The book service object */
     private val ktorClient: HttpClient = createClient(application, auth)
 
     /** Source ID for Open Library books */
     override val sourceId: String = kSourceId
+    private val preferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { sharedPreferences, key ->
+        if (sharedPreferences != null && key == kEnabledKey)
+            isEnabled = sharedPreferences.getBoolean(key, true)
+    }
+    /** Book source enabled flag */
+    override var isEnabled: Boolean = PreferenceManager.getDefaultSharedPreferences(application).let {
+        it.registerOnSharedPreferenceChangeListener(preferenceListener)
+        it.getBoolean(kEnabledKey, true)
+    }
     /** Exponential Backoff for Open Library books */
     private val backoff = ExponentialBackoffWithJitter()
     /** Rate limiter for Open Library books */
@@ -121,6 +134,7 @@ internal class OpenLibraryBookLookup(private val application: Application): Book
         private fun thumbnailUrl(id: String, size: String): String = "https://covers.openlibrary.org/b/ID/$id-$size.jpg"
         private const val kSmallThumb = "S"
         private const val kThumb = "M"
+        private const val kEnabledKey = "open_library_enabled"
 
         /**
          * Build the book access object for Open Library books
@@ -179,7 +193,7 @@ internal class OpenLibraryBookLookup(private val application: Application): Book
      */
     private suspend fun <T> execute(helper: AuthHelper, action: suspend () -> T): T {
         // If we are authorized then try the action
-        if (auth.isAuthorized) {
+        if (auth.authorizedFor != 0) {
             try {
                 // Execute the action on Open Library books
                 return rateLimit.execute {
@@ -379,28 +393,13 @@ internal class OpenLibraryBookLookup(private val application: Application): Book
     private fun mapVolume(volume: SearchVolume): BookAndAuthors {
         // Get the categories
         val categories = mutableListOf<CategoryEntity>()
-        //volume.categories?.filter { !it.isNullOrEmpty() }?.mapTo(categories) { CategoryEntity(0, it) }
-        // Put the main category at the top of the list, if it isn't there
-        //val cat = volume.mainCategory?: ""
-        //val catIndex = categories.indexOfFirst { it.category == cat }
-        //if (catIndex > 0) {
-        //    val tmp = categories[catIndex]
-        //    for (i in catIndex downTo 1) {
-        //        categories[i] = categories[i - 1]
-        //    }
-        //    categories[0] = tmp
-        //}
+        volume.subject.filter { it.isNotEmpty() }.mapTo(categories) { CategoryEntity(0, it) }
 
         val seriesOrder: Int? = null
-        val series = null
-        //volume.volumeInfo.seriesInfo?.volumeSeries?.let {
-        //    if (it.isEmpty()) {
-        //        null
-        //    } else {
-        //        seriesOrder = it[0].orderNumber
-        //        SeriesEntity(0L, it[0].seriesId, "", 0)
-        //    }
-        //}
+        val series = if (volume.series_position > 0 && volume.series_name != null && volume.series_key != null)
+            SeriesEntity(0L, volume.series_key, volume.series_name, 0)
+        else
+            null
 
         // Return the book object
         return BookAndAuthors(
@@ -408,13 +407,13 @@ internal class OpenLibraryBookLookup(private val application: Application): Book
                 id = 0,
                 volumeId = volume.key,
                 sourceId = sourceId,
-                title = volume.title?: "",
+                title = volume.title,
                 subTitle = volume.subtitle?: "",
                 description = volume.description?: "",
-                pageCount = volume.number_of_pages_median?: 0,
+                pageCount = volume.number_of_pages_median,
                 bookCount = 1,
                 linkUrl = volume.key.let { "$kEndPoint${volume.key}" },
-                rating = volume.ratings_average?: 0.0,
+                rating = volume.ratings_average,
                 seriesId = null,
                 seriesOrder = seriesOrder,
                 added = Date(0),
@@ -567,13 +566,16 @@ internal class OpenLibraryBookLookup(private val application: Application): Book
         val description: String? = null,
         val isbn: List<String> = emptyList(),
         val author_name: List<String> = emptyList(),
+        // This is kind of like categories, but there are usually many of them
         val subject: List<String> = emptyList(),
         val number_of_pages_median: Int = 0,
+        // I am not convinced that the series information is ever present
         val series_key: String? = null,
         val series_name: String? = null,
         val series_position: Int = 0,
         val ratings_average: Double = 0.0,
         val cover_i: String? = null,
+        // I am not convinced that the genre or subgenre information is ever present
         val genre_name: String? = null,
         val subgenre_name: String? = null
     )

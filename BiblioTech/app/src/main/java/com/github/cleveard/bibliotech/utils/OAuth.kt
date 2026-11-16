@@ -73,8 +73,8 @@ abstract class OAuth(
     val authorizationException: AuthorizationException?
         get() = authState.authorizationException
     /** Indicates whether the AuthState is authorized */
-    override val isAuthorized: Boolean
-        get() = authState.isAuthorized
+    override val authorizedFor: Int
+        get() = if (authState.isAuthorized) BookCredentials.AccessType.ALL_TYPES.mask else 0
 
     /**
      * Exception attempting to authorize

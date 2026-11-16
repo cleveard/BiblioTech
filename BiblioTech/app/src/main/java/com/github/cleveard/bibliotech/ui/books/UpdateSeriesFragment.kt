@@ -22,10 +22,8 @@ import com.github.cleveard.bibliotech.db.BookAndAuthors
 import com.github.cleveard.bibliotech.db.BookDatabase
 import com.github.cleveard.bibliotech.db.BookEntity
 import com.github.cleveard.bibliotech.db.BookRepository
-import com.github.cleveard.bibliotech.ui.gb.GoogleBookLoginFragment
 import com.github.cleveard.bibliotech.ui.widget.LoginMenuProvider
 import com.github.cleveard.bibliotech.ui.widget.SettingsMenuProvider
-import com.github.cleveard.bibliotech.utils.OAuth
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.asCoroutineDispatcher
@@ -113,10 +111,6 @@ internal class UpdateSeriesFragment : Fragment() {
             it.isEnabled = false
             // Stop the current job
             active = false
-        }
-
-        viewModel.viewModelScope.launch {
-            GoogleBookLoginFragment.login(this@UpdateSeriesFragment, viewModel.lookup)
         }
     }
 

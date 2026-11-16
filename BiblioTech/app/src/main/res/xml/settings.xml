@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
 
     <PreferenceCategory android:title="@string/undo">
 
@@ -13,5 +14,65 @@
             android:title="@string/undo_clear"
             android:defaultValue="0"/>
 
+    </PreferenceCategory>
+    <PreferenceCategory android:title="@string/accounts"
+        android:key="accounts"
+        app:orderingFromXml="false">
+        <com.github.cleveard.bibliotech.ui.settings.BookSourceListPreference
+            android:key="book_source_order"
+            android:title="@string/book_source_order"
+            android:summary=""
+            android:defaultValue=""
+            android:dialogLayout="@layout/dialog_orderable_list"
+            android:order="1"/>
+
+        <PreferenceCategory
+            android:title="@string/google_books"
+            android:key="google_books_source"
+            app:initialExpandedChildrenCount="1"
+            android:order="1000">
+            <CheckBoxPreference
+                android:defaultValue="true"
+                android:key="google_books_enabled"
+                android:title="@string/enabled" />
+            <Preference
+                android:defaultValue="0"
+                android:key="google_books_login"
+                android:summary="@string/login_message_google_books"
+                android:title="@string/login" />
+            <com.github.cleveard.bibliotech.ui.settings.ButtonPreference
+                android:defaultValue="0"
+                android:key="google_books_logout"
+                android:title="@string/logout" />
+            <com.github.cleveard.bibliotech.ui.settings.ButtonPreference
+                android:defaultValue="0"
+                android:key="google_books_revoke"
+                android:title="@string/revoke" />
+
+        </PreferenceCategory>
+        <PreferenceCategory
+            android:title="@string/open_library"
+            android:key="open_library_source"
+            app:initialExpandedChildrenCount="1"
+            android:order="1001">
+            <CheckBoxPreference
+                android:defaultValue="true"
+                android:key="open_library_enabled"
+                android:title="@string/enabled" />
+            <Preference
+                android:defaultValue="0"
+                android:key="open_library_login"
+                android:summary="@string/login_message_open_library"
+                android:title="@string/login" />
+            <com.github.cleveard.bibliotech.ui.settings.ButtonPreference
+                android:defaultValue="0"
+                android:key="open_library_logout"
+                android:title="@string/logout" />
+            <com.github.cleveard.bibliotech.ui.settings.ButtonPreference
+                android:defaultValue="0"
+                android:key="open_library_revoke"
+                android:title="@string/revoke" />
+
+        </PreferenceCategory>
     </PreferenceCategory>
 </PreferenceScreen>

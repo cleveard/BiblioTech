@@ -31,10 +31,8 @@ import com.github.cleveard.bibliotech.db.BookAndAuthors
 import com.github.cleveard.bibliotech.db.Bookshelf
 import com.github.cleveard.bibliotech.db.BookshelfAndTag
 import com.github.cleveard.bibliotech.ui.books.BooksAdapterData
-import com.github.cleveard.bibliotech.ui.gb.GoogleBookLoginFragment
 import com.github.cleveard.bibliotech.ui.widget.LoginMenuProvider
 import com.github.cleveard.bibliotech.ui.widget.SettingsMenuProvider
-import com.github.cleveard.bibliotech.utils.OAuth
 import com.github.cleveard.bibliotech.utils.ParentAccess
 import com.github.cleveard.bibliotech.utils.Thumbnails
 import com.github.cleveard.bibliotech.utils.coroutineAlert
@@ -91,21 +89,20 @@ class BookshelvesFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        shelvesViewModel.viewModelScope.launch {
-            // Make sure we are logged in
-            if (GoogleBookLoginFragment.login(this@BookshelvesFragment, shelvesViewModel.lookup) == GoogleBookLoginFragment.LoginResult.SUCCEEDED) {
-                // Update the bookshelf list, but no books within the shelf.
-                shelvesViewModel.viewModelScope.launch {
-                    try {
-                        shelvesViewModel.refreshBookshelves(
-                            requireActivity() as AuthHelper,
-                            BookshelvesViewModel.RefreshBooks.NEVER
-                        ) { conflicts, addedToShelfCount ->
-                            handleConflicts(this, conflicts, addedToShelfCount)
-                        }
-                    } catch (_: BookCredentials.AuthException) {
-                        BookCredentials.toastAuthError(requireContext())
+        // Make sure we are logged in
+        val loggedIn = BookCredentials.AccessType.BOOKSHELVES isSetIn shelvesViewModel.lookup.authorizedFor()
+        if (loggedIn) {
+            // Update the bookshelf list, but no books within the shelf.
+            shelvesViewModel.viewModelScope.launch {
+                try {
+                    shelvesViewModel.refreshBookshelves(
+                        requireActivity() as AuthHelper,
+                        BookshelvesViewModel.RefreshBooks.NEVER
+                    ) { conflicts, addedToShelfCount ->
+                        handleConflicts(this, conflicts, addedToShelfCount)
                     }
+                } catch (_: BookCredentials.AuthException) {
+                    BookCredentials.toastAuthError(requireContext())
                 }
             }
         }

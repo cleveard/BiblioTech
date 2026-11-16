@@ -2,10 +2,15 @@ package com.github.cleveard.bibliotech.booksource
 
 import android.app.Application
 import android.content.Context
+import android.content.SharedPreferences
 import android.os.Debug
 import android.widget.Toast
+import androidx.fragment.app.Fragment
+import androidx.navigation.NavDirections
+import androidx.navigation.fragment.findNavController
 import androidx.paging.PagingSource
 import androidx.paging.PagingState
+import androidx.preference.PreferenceManager
 import com.github.cleveard.bibliotech.AuthHelper
 import com.github.cleveard.bibliotech.R
 import com.github.cleveard.bibliotech.booksource.BookSource.QueryPagingSource
@@ -21,19 +26,44 @@ import com.google.api.client.http.HttpResponseException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
 import java.net.SocketTimeoutException
 import java.util.Calendar
+import kotlin.coroutines.resume
 import kotlin.math.roundToInt
 import kotlin.random.Random
 import kotlin.time.Duration.Companion.milliseconds
+
+
+infix fun Int.or(other: BookCredentials.AccessType): Int = this or other.mask
+infix fun Int.and(other: BookCredentials.AccessType): Int = this and other.mask
 
 /**
  * Interface for handling credentials
  */
 interface BookCredentials {
+    enum class AccessType(val mask: Int) {
+        /** Authorization is required for queries */
+        QUERY(0x01),
+        /** Authorization is required to get series */
+        SERIES(0x02),
+        /** Authorization is required to manage bookshelves */
+        BOOKSHELVES(0x04),
+        /** Authorization is required for all access */
+        ALL_TYPES(0x07);
+
+        infix fun or(other: AccessType): Int = this.mask or other.mask
+        infix fun or(other: Int): Int = this.mask or other
+        infix fun and(other: Int): Int = this.mask and other
+        infix fun isSetIn(other: Int): Boolean = (this.mask and other) != 0
+        infix fun isNotSetIn(other: Int): Boolean = (this.mask and other) == 0
+    }
+
     /**
      * Authorize the credentials
+     * @param helper Helper for authorizing the user
      * @return True if the credentials are authorized
      * Launch Activity for return value
      */
@@ -46,8 +76,11 @@ interface BookCredentials {
      */
     suspend fun logout(helper: AuthHelper, revoke: Boolean): Pair<Int, String?>
 
-    /** True if the credentials are authorized */
-    val isAuthorized: Boolean
+    /**
+     * Check Whether the credentials are authorized for the required access
+     * @returns A bit mask of the access types currently authorized
+     */
+    val authorizedFor: Int
 
     /**
      * Exception attempting to authorize
@@ -77,17 +110,22 @@ internal class BookSourceManager(app: Application) {
 
     init {
         // Add the sources we know about to the manager
-        //addGoogleBooks(app)
-        addOpenLibrary(app)
+        addAndOrderBookSources(app)
     }
 
-    // Get the source by index
-    operator fun get(key: Int): BookSource = sources[key]
-    // Get the source by name
-    operator fun get(key: String?): BookSource? = sources.firstOrNull { it.sourceId == key }
-    // The number of sources we have
-    val size: Int
-        get() = sources.size
+    /** flag to know when we start the settings fragment */
+    private var settingsFragStarted = false
+
+    /**
+     * Get the BookSource using the sourceId
+     */
+    operator fun get(id: String): BookSource? = sources.firstOrNull { it.sourceId == id }
+
+    /**
+     * Check Whether the credentials are authorized for the required access
+     * @return Map from each enabled book source id to the access types authorized
+     */
+    fun authorizedFor(): Int = sources.fold(0.inv()) { acc, source -> acc and source.auth.authorizedFor }
 
     /**
      * Find books using the ISBN
@@ -144,22 +182,27 @@ internal class BookSourceManager(app: Application) {
         val causes = mutableListOf<Throwable>()
         // If we get an empty response, that is not a failure
         var emptyResponse: QueryPagingSource<BookAndAuthors, Any>? = null
-        for (i in 0 until size) {
-            try {
-                val result = this[i].query()
-                if (result != null) {
-                    if (result.firstResult.itemCount > 0)
-                        return result
-                    if (emptyResponse == null)
-                        emptyResponse = result
+        for (source in sources) {
+            if (source.isEnabled) {
+                try {
+                    val result = source.query()
+                    if (result != null) {
+                        if (result.firstResult.itemCount > 0)
+                            return result
+                        if (emptyResponse == null)
+                            emptyResponse = result
+                    }
+                } catch (e: BookSourceException) {
+                    causes.add(e)
                 }
-            } catch(e: BookSourceException) {
-                causes.add(e)
             }
         }
         if (emptyResponse != null)
             return emptyResponse
-        throw LookupException("Unknown error", causes)
+        if (causes.isEmpty())
+            throw LookupException("No sources enabled")
+        else
+            throw LookupException("Unknown error", causes)
     }
 
     /**
@@ -190,6 +233,8 @@ internal class BookSourceManager(app: Application) {
         }.let {
             if (it == null)
                 throw InvalidSourceException("Bad source ID", GoogleBookLookup.kSourceId)
+            if (!it.isEnabled)
+                throw BookSource.SourceNotEnabledException("Source is not enabled", GoogleBookLookup.kSourceId)
             it.getBookShelves(helper)
         }
     }
@@ -272,6 +317,8 @@ internal class BookSourceManager(app: Application) {
             // If we didn't fine it, throw an exception
             if (it == null)
                 throw InvalidSourceException("Bad source ID", source)
+            if (!it.isEnabled)
+                throw BookSource.SourceNotEnabledException("Source is not enabled", it.sourceId)
             // Execute the action on the book source and return the result
             it.action()
         }
@@ -279,25 +326,42 @@ internal class BookSourceManager(app: Application) {
 
     companion object {
         /** The list or known sources */
-        private val sources = mutableListOf<BookSource>()
-
-        /**
-         * Add Google books source to the BookSourceManager
-         * @param app The application object
-         */
-        private fun addGoogleBooks(app: Application) {
-            if (sources.find { it as? GoogleBookLookup != null } == null) {
-                sources.add(GoogleBookLookup(app))
-            }
+        val sources: List<BookSource>
+            field = mutableListOf<BookSource>()
+        const val kLoginResult = "LOGIN_RESULT"
+        const val kBookSourceKey = "book_source_order"
+        private val preferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { sharedPreferences, key ->
+            if (sharedPreferences != null && key == kBookSourceKey)
+                orderSources(sharedPreferences)
         }
 
         /**
-         * Add Open Library books source to the BookSourceManager
-         * @param app The application object
+         * Add the book source and order them from preferences
          */
-        private fun addOpenLibrary(app: Application) {
-            if (sources.find { it as? OpenLibraryBookLookup != null } == null) {
+        private fun addAndOrderBookSources(app: Application) {
+            if (sources.isEmpty()) {
+                val preferences = PreferenceManager.getDefaultSharedPreferences(app)
+                sources.add(GoogleBookLookup(app))
                 sources.add(OpenLibraryBookLookup(app))
+                preferences.registerOnSharedPreferenceChangeListener(preferenceListener)
+                orderSources(preferences)
+            }
+        }
+
+        fun orderSources(sharedPreference: SharedPreferences) {
+            sharedPreference.getString(kBookSourceKey, null)?.let { pref ->
+                val order = Json.decodeFromString<List<String>>(pref)
+                var newOrder = order.size
+                val sortMap = mutableMapOf<String, Int>()
+                sources.forEach { source ->
+                    sortMap[source.sourceId] = order.indexOfFirst { it == source.sourceId }.let {
+                        if (it < 0)
+                            newOrder++
+                        else
+                            it
+                    }
+                }
+                sources.sortBy { sortMap[it.sourceId]!! }
             }
         }
     }
@@ -307,8 +371,9 @@ internal class BookSourceManager(app: Application) {
  * Abstract class for BookSource
  * The main reason this is abstract and not an interface, is because
  * of the way kotlin handles nested classes in subclasses versus implementations
+ * @param supportsAccess The access types supported by the book source
  */
-internal abstract class BookSource {
+internal abstract class BookSource(val supportsAccess: Int) {
 
     /**
      * Base class for exceptions thrown when a book source operation fails
@@ -320,6 +385,11 @@ internal abstract class BookSource {
      */
     @Suppress("CanBeParameter")
     class LookupException(message: String?, val causes: List<Throwable>? = null) : BookSourceException(message, causes)
+
+    /**
+     * Exception thrown when the source parameter is invalid
+     */
+    class SourceNotEnabledException(message: String?, val source: String?): BookSourceException(message)
 
     /**
      * Exception thrown when the source parameter is invalid
@@ -530,6 +600,11 @@ internal abstract class BookSource {
      * This string is put in each book to identify the source of the data
      */
     abstract val sourceId: String
+
+    /**
+     * Flag to enable or disable a book source
+     */
+    abstract var isEnabled: Boolean
 
     /**
      * The current credentials for the source
