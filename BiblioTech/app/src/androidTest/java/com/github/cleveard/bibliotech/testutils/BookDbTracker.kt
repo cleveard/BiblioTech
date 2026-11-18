@@ -1,5 +1,6 @@
 package com.github.cleveard.bibliotech.testutils
 
+import com.github.cleveard.bibliotech.booksource.gb.GoogleBookLookup
 import com.github.cleveard.bibliotech.db.*
 import com.github.cleveard.bibliotech.utils.getLive
 import com.google.common.truth.StandardSubjectBuilder
@@ -1151,7 +1152,7 @@ abstract class BookDbTracker(val db: BookDatabase, seed: Long) {
         }
         val seriesEntities: Table<SeriesEntity> = object: Table<SeriesEntity>(
             // Create a series entity
-            {_, _, unique -> SeriesEntity(0L, "series$unique", "title$unique", 0) },
+            {_, _, unique -> SeriesEntity(0L, GoogleBookLookup.kSourceId, "series$unique", "title$unique", 0) },
             // Copy id from one series to another
             {entity, prev ->  prev?.let { entity.id = it.id } },
             // Determine whether two isbns have the same id
@@ -1163,7 +1164,12 @@ abstract class BookDbTracker(val db: BookDatabase, seed: Long) {
              * Series conflict when the values are the same
              */
             override fun compare(e1: SeriesEntity, e2: SeriesEntity): Int {
-                return e1.seriesId.compareTo(e2.seriesId)
+                return (e1.seriesSourceId.compareTo(e2.seriesSourceId)).let {
+                    if (it != 0)
+                        it
+                    else
+                        e1.seriesId.compareTo(e2.seriesId)
+                }
             }
         }
         /**

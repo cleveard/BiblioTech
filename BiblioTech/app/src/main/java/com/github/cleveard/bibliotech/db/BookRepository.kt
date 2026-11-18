@@ -630,8 +630,8 @@ class BookRepository private constructor(context: Context) {
      * @param seriesId The series id
      * @return The SeriesEntity or null if not found
      */
-    suspend fun findSeriesBySeriesId(seriesId: String): SeriesEntity? {
-        return db.getSeriesDao().findSeriesBySeriesId(seriesId)
+    suspend fun findSeriesBySeriesId(sourceId: String?, seriesId: String): SeriesEntity? {
+        return db.getSeriesDao().findSeriesBySeriesId(sourceId, seriesId)
     }
 
     /** The current maximum undo levels kept in the database */

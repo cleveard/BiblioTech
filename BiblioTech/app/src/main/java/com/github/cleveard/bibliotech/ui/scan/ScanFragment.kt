@@ -738,9 +738,9 @@ class ScanFragment : Fragment() {
                 series
             else {
                 // Lookup the series in the database
-                repo.findSeriesBySeriesId(series.seriesId)?: run {
+                repo.findSeriesBySeriesId(book.book.sourceId, series.seriesId)?: run {
                     // We didn't find it, so look up the series on Google books
-                    book.book.sourceId?.let { scanViewModel.lookup.getSeries(requireActivity() as AuthHelper, it, series.seriesId) }
+                    scanViewModel.lookup.getSeries(requireActivity() as AuthHelper, book.book.sourceId, series.seriesId)
                 }
             }
         }

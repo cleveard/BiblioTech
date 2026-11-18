@@ -473,30 +473,30 @@ class BookFilterTest {
         val orderSequence: Sequence<BookAndAuthors>.() -> Sequence<BookAndAuthors>,
         val allValues: BookAndAuthors.(p: Predicate) -> Sequence<Sequence<Any?>>,
     ) {
-        // Place holder - actual entry is set below
+        // Placeholder - actual entry is set below
         // Set the entry for the Column.Any column
         ANY(Column.ANY, { anyValue(it) }, { 0 }, { this },
             {predicate ->
                 entries.asSequence()
-                .filter { it != ANY &&
-                    // All of the columns that ANY will add. You can uncomment
-                    // these if you are trying to narrow a test error
-                    // Make sure you uncomment the same ones in the
-                    // anyColumn object in the Column.kt
-                    // it != FIRST_NAME &&
-                    // it != TAGS &&
-                    // it != CATEGORIES &&
-                    // it != TITLE &&
-                    // it != SUBTITLE &&
-                    // it != DESCRIPTION &&
-                    // it != SOURCE &&
-                    // it != SOURCE_ID &&
-                    // it != ISBN &&
-                    // it != PAGE_COUNT &&
-                    // it != BOOK_COUNT &&
-                    it.column.desc.predicates.contains(predicate) }  // Add more filters as needed
-                .map { it.allValues.invoke(this, predicate) }         // Convert array entries to value sequences
-                .flatten()                          // Flatten the sequence
+                    .filter {
+                        it != ANY &&
+                            // All of the columns that ANY will add. You can uncomment
+                            // these if you are trying to narrow a test error
+                            // Make sure you uncomment the same ones in the
+                            // anyColumn object in the Column.kt
+                            // it != FIRST_NAME &&
+                            // it != TAGS &&
+                            // it != CATEGORIES &&
+                            // it != TITLE &&
+                            // it != SUBTITLE &&
+                            // it != DESCRIPTION &&
+                            // it != SOURCE &&
+                            // it != SOURCE_ID &&
+                            // it != ISBN &&
+                            // it != PAGE_COUNT &&
+                            // it != BOOK_COUNT &&
+                            it.column.desc.predicates.contains(predicate)
+                    }.flatMap { it.allValues.invoke(this, predicate) }                          // Flatten the sequence
             }
         ),
         FIRST_NAME(Column.FIRST_NAME, { if (authors.isEmpty()) null else authors[it.nextInt(authors.size)].name },
@@ -507,12 +507,12 @@ class BookFilterTest {
                 o
             },
             {
-                map { book ->
+                flatMap { book ->
                     if (book.authors.isEmpty())
                         sequenceOf(book.copy(sortFirst = null, sortLast = null))
                     else
                         book.authors.asSequence().map { book.copy(sortFirst = it.remainingName, sortLast = it.lastName) }
-                }.flatten()
+                }
             },
             { sequenceOf(authors.asSequence().map { it.name }) }
         ),
@@ -524,46 +524,46 @@ class BookFilterTest {
                 o
             },
             {
-                map { book ->
+                flatMap { book ->
                     if (book.authors.isEmpty())
                         sequenceOf(book.copy(sortFirst = null, sortLast = null))
                     else
                         book.authors.asSequence().map { book.copy(sortFirst = it.remainingName, sortLast = it.lastName) }
-                }.flatten()
+                }
             },
             { sequenceOf(authors.asSequence().map { it.lastFirst() }) }
         ),
         CATEGORIES(Column.CATEGORIES, { if (categories.isEmpty()) null else categories[it.nextInt(categories.size)].category },
             { this.sortCategory.compareWith(it.sortCategory, true) },
             {
-                map { book ->
+                flatMap { book ->
                     if (book.categories.isEmpty())
                         sequenceOf(book.copy(sortCategory = null))
                     else
                         book.categories.asSequence().map { book.copy(sortCategory = it.category) }
-                }.flatten()
+                }
             }, { sequenceOf(categories.asSequence().map { it.category }) }
         ),
         TAGS(Column.TAGS, { if (tags.isEmpty()) null else tags[it.nextInt(tags.size)].name },
             { (this.sortTag).compareWith(it.sortTag, true) },
             {
-                map { book ->
+                flatMap { book ->
                     if (book.tags.isEmpty())
                         sequenceOf(book.copy(sortTag = null))
                     else
                         book.tags.asSequence().map { book.copy(sortTag = it.name) }
-                }.flatten()
+                }
             }, { sequenceOf(tags.asSequence().map { it.name }) }
         ),
         ISBNS(Column.ISBN, { if (isbns.isEmpty()) null else isbns[it.nextInt(isbns.size)].isbn },
             { (this.sortIsbn).compareWith(it.sortIsbn, true) },
             {
-                map { book ->
+                flatMap { book ->
                     if (book.isbns.isEmpty())
                         sequenceOf(book.copy(sortIsbn = null))
                     else
                         book.isbns.asSequence().map { book.copy(sortIsbn = it.isbn) }
-                }.flatten()
+                }
             }, { sequenceOf(isbns.asSequence().map { it.isbn }) }
         ),
         TITLE(Column.TITLE, { book.title }, { book.title.compareWith(it.book.title) }, { this }, {
@@ -578,11 +578,11 @@ class BookFilterTest {
         SUBTITLE(Column.SUBTITLE, { book.subTitle }, { book.subTitle.compareWith(it.book.subTitle) }, { this }, {
             sequenceOf(sequenceOf(book.subTitle))
         }),
-        SOURCE_ID(Column.SOURCE_ID, { book.volumeId }, { (book.volumeId?: "").compareWith(it.book.volumeId?: "") }, { this }, {
-            sequenceOf(sequenceOf(book.volumeId?: ""))
+        SOURCE_ID(Column.SOURCE_ID, { book.volumeId }, { (book.volumeId).compareWith(it.book.volumeId) }, { this }, {
+            sequenceOf(sequenceOf(book.volumeId))
         }),
-        SOURCE(Column.SOURCE, { book.sourceId }, { (book.sourceId?: "").compareWith(it.book.sourceId?: "") }, { this }, {
-            sequenceOf(sequenceOf(book.sourceId?: ""))
+        SOURCE(Column.SOURCE, { book.sourceId }, { (book.sourceId).compareWith(it.book.sourceId) }, { this }, {
+            sequenceOf(sequenceOf(book.sourceId))
         }),
         RATING(Column.RATING, { book.rating.toString() }, { book.rating.compareTo(it.book.rating) }, { this }, {
             sequenceOf(sequenceOf(book.rating))
@@ -637,6 +637,7 @@ class BookFilterTest {
             }
 
             private fun String?.compareWith(other: String?, ignoreCase: Boolean = false): Int {
+                @Suppress("StringReferentialEquality")
                 return when {
                     this === other -> 0
                     this == null -> -1

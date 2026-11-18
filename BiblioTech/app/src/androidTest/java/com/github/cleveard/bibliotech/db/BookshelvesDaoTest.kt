@@ -6,9 +6,10 @@ import androidx.paging.PagingSource
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.rule.DisableOnAndroidDebug
+import com.github.cleveard.bibliotech.booksource.gb.GoogleBookLookup
+import com.github.cleveard.bibliotech.booksource.ol.OpenLibraryBookLookup
 import com.github.cleveard.bibliotech.testutils.UndoTracker
 import com.github.cleveard.bibliotech.utils.getLive
-import com.google.common.truth.StandardSubjectBuilder
 import com.google.common.truth.Truth.assertWithMessage
 import kotlinx.coroutines.*
 import org.junit.*
@@ -53,9 +54,9 @@ class BookshelvesDaoTest {
     {
         // Add a couple of shelves
         val shelves = listOf(
-            Bookshelf(0L, 1000, "bookshelf1", "desc1", "", 0L, 0L, 0L),
-            Bookshelf(0L, 1001, "bookshelf\\", "desc\\", "", 0L, 0L, 0L),
-            Bookshelf(0L, 1002, "bookshelf_", "desc_", "", 0L, 0L, 0L),
+            Bookshelf(0L, GoogleBookLookup.kSourceId, "1000", "bookshelf1", "desc1", "", 0L, 0L, 0L),
+            Bookshelf(0L, OpenLibraryBookLookup.kSourceId, "1001", "bookshelf\\", "desc\\", "", 0L, 0L, 0L),
+            Bookshelf(0L, GoogleBookLookup.kSourceId, "1002", "bookshelf_", "desc_", "", 0L, 0L, 0L),
         )
 
         // Check Add
@@ -108,9 +109,9 @@ class BookshelvesDaoTest {
     private suspend fun doTestQueries() {
         // Add a couple of shelves
         val shelves = listOf(
-            Bookshelf(0L, 1000, "bookshelf1", "desc1", "", 0L, 0L, 0L),
-            Bookshelf(0L, 1001, "bookshelf\\", "desc\\", "", 0L, 0L, 0L),
-            Bookshelf(0L, 1002, "bookshelf_", "desc_", "", 0L, 0L, 0L),
+            Bookshelf(0L, GoogleBookLookup.kSourceId, "1000", "bookshelf1", "desc1", "", 0L, 0L, 0L),
+            Bookshelf(0L, OpenLibraryBookLookup.kSourceId, "1001", "bookshelf\\", "desc\\", "", 0L, 0L, 0L),
+            Bookshelf(0L, GoogleBookLookup.kSourceId, "1002", "bookshelf_", "desc_", "", 0L, 0L, 0L),
         )
 
         // Check Add
@@ -154,13 +155,13 @@ class BookshelvesDaoTest {
             bookshelvesList = bookshelvesDao.getShelves()
             that(bookshelvesList.size).isEqualTo(shelves.size)
             for (i in shelves.indices)
-                that(bookshelvesList.get(i)).isEqualTo(BookshelfAndTag(shelves[i], null))
+                that(bookshelvesList[i]).isEqualTo(BookshelfAndTag(shelves[i], null))
         }
 
         // Find by shelf id
         for (s in shelves) {
-            assertWithMessage("find by shelf id %s", s.bookshelfId).apply {
-                that(bookshelvesDao.findBookshelfByBookshelfId(s.bookshelfId)).isEqualTo(s)
+            assertWithMessage("find by shelf id %s %s", s.bookshelfSourceId, s.bookshelfId).apply {
+                that(bookshelvesDao.findBookshelfByBookshelfId(s.bookshelfSourceId, s.bookshelfId)).isEqualTo(s)
             }
         }
     }
@@ -181,9 +182,9 @@ class BookshelvesDaoTest {
     private suspend fun doTestToggleLink() {
         // Add a couple of shelves
         val shelves = listOf(
-            BookshelfAndTag(Bookshelf(0L, 1000, "bookshelf1", "desc1", "", 0L, 0L, 0L), null),
-            BookshelfAndTag(Bookshelf(0L, 1001, "bookshelf\\", "desc\\", "", 0L, 0L, 0L), null),
-            BookshelfAndTag(Bookshelf(0L, 1002, "bookshelf_", "desc_", "", 0L, 0L, 0L), null)
+            BookshelfAndTag(Bookshelf(0L, GoogleBookLookup.kSourceId, "1000", "bookshelf1", "desc1", "", 0L, 0L, 0L), null),
+            BookshelfAndTag(Bookshelf(0L, OpenLibraryBookLookup.kSourceId, "1001", "bookshelf\\", "desc\\", "", 0L, 0L, 0L), null),
+            BookshelfAndTag(Bookshelf(0L, GoogleBookLookup.kSourceId, "1002", "bookshelf_", "desc_", "", 0L, 0L, 0L), null)
         )
         val tag1 = TagEntity(0L, "bookshelf\\", "desc\\", 0, null)
         val tag2 = TagEntity(0L, "bookshelf_", "desc_", 0, null)

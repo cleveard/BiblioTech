@@ -74,7 +74,7 @@ class ExportImportFragment : Fragment() {
      * @param T The data type being exported
      * @param name The name of the column header
      * @param getValue An extension lambda function to get the column value from the object. An object
-     *                 can required multiple lines, and the argument is the 0 based line being output for the object.
+     *                 can require multiple lines, and the argument is the 0 based line being output for the object.
      */
     private data class ExportColumn<T>(val name: String, val getValue: T.(Int) -> String)
 
@@ -87,8 +87,8 @@ class ExportImportFragment : Fragment() {
             ExportColumn(BOOK_ID_COLUMN) { if (it > 0) "" else book.id.toString() },
             ExportColumn(TITLE_COLUMN) { if (it > 0) "" else book.title },
             ExportColumn(SUBTITLE_COLUMN) { if (it > 0) "" else book.subTitle },
-            ExportColumn(VOLUME_ID_COLUMN) { if (it > 0) "" else book.volumeId ?: "" },
-            ExportColumn(SOURCE_ID_COLUMN) { if (it > 0) "" else book.sourceId ?: "" },
+            ExportColumn(VOLUME_ID_COLUMN) { if (it > 0) "" else book.volumeId },
+            ExportColumn(SOURCE_ID_COLUMN) { if (it > 0) "" else book.sourceId },
             ExportColumn(DESCRIPTION_COLUMN) { if (it > 0) "" else book.description },
             ExportColumn(PAGE_COUNT_COLUMN) { if (it > 0) "" else book.pageCount.toString() },
             ExportColumn(BOOK_COUNT_COLUMN) { if (it > 0) "" else book.bookCount.toString() },
@@ -125,7 +125,7 @@ class ExportImportFragment : Fragment() {
             return if (this?.any { it == '"' || it == ',' || it == '\n' } == true)
                 "\"${replace("\"", "\"\"")}\""
             // If the string is all digits, then prepend a tab which makes excel treat it as text
-            else if (addTab && this?.isNotEmpty() == true && this.all { it.isDigit() } == true)
+            else if (addTab && this?.isNotEmpty() == true && this.all { it.isDigit() })
                 "\t$this"
             // Otherwise use the string as is
             else
@@ -420,7 +420,7 @@ class ExportImportFragment : Fragment() {
                     else -> return@withContext
                 }
                 info(id)
-            } catch (e: IOException) {
+            } catch (_: IOException) {
                 info(R.string.io_error_export)
             }
         }
@@ -435,7 +435,7 @@ class ExportImportFragment : Fragment() {
     private fun exportBooks(path: Uri) {
         viewModel.viewModelScope.launch {
             // Remember whether to add tabs or not
-            val addTab = view?.findViewById<Switch>(R.id.add_tabs)?.isChecked() == true
+            val addTab = view?.findViewById<Switch>(R.id.add_tabs)?.isChecked == true
             // Get the book filter for the export
             val bookFilter = viewModel.exportCount.awaitForResult(viewModel.exportCount.generationFlow)
             // Get the PageSource for the books
@@ -489,7 +489,7 @@ class ExportImportFragment : Fragment() {
     private fun exportFilters(path: Uri) {
         viewModel.viewModelScope.launch {
             // Remember whether to add tabs or not
-            val addTab = view?.findViewById<Switch>(R.id.add_tabs)?.isChecked() == true
+            val addTab = view?.findViewById<Switch>(R.id.add_tabs)?.isChecked == true
             doExport(path) {stream ->
                 // Get the list of filters
                 viewModel.repo.getViewNames().getLive()?.let {viewList ->

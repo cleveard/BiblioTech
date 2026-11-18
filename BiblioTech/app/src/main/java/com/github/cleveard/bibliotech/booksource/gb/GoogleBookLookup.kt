@@ -256,7 +256,7 @@ internal class GoogleBookLookup(private val application: Application): BookSourc
             if (list.isEmpty())
                 null
             else
-                SeriesEntity(0L, list[0].seriesId, list[0].title, 0)
+                SeriesEntity(0L, kSourceId, list[0].seriesId, list[0].title, 0)
         }
     }
 
@@ -311,7 +311,7 @@ internal class GoogleBookLookup(private val application: Application): BookSourc
                         // Convert the book
                         mapVolume(volume).let { book ->
                             // Ignore volumes with null volumeId
-                            book.book.volumeId?.let { map[it] = book }
+                            book.book.volumeId.let { map[it] = book }
                         }
                     }
                     // Skip to the next page
@@ -467,7 +467,7 @@ internal class GoogleBookLookup(private val application: Application): BookSourc
                 null
             } else {
                 seriesOrder = it[0].orderNumber
-                SeriesEntity(0L, it[0].seriesId, "", 0)
+                SeriesEntity(0L, kSourceId, it[0].seriesId, "", 0)
             }
         }
 
@@ -535,7 +535,8 @@ internal class GoogleBookLookup(private val application: Application): BookSourc
             // return the Bookshelf object. We must have the shelf id and title
             Bookshelf(
                 id = 0L,
-                bookshelfId = shelf.id?: return null,
+                bookshelfSourceId = kSourceId,
+                bookshelfId = shelf.id?.toString()?: return null,
                 title = shelf.title?: return null,
                 description = shelf.description,
                 selfLink = shelf.selfLink,

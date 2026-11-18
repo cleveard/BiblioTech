@@ -10,6 +10,7 @@ import kotlinx.serialization.protobuf.ProtoBuf
 
 const val BOOKSHELVES_TABLE = "bookshelves"
 const val BOOKSHELVES_ID_COLUMN = "bookshelves_id"
+const val BOOKSHELVES_BOOKSHELF_SOURCE_ID_COLUMN = "bookshelves_bookshelf_source_id"
 const val BOOKSHELVES_BOOKSHELF_ID_COLUMN = "bookshelves_bookshelf_id"
 const val BOOKSHELVES_TITLE_COLUMN = "bookshelves_title"
 const val BOOKSHELVES_DESCRIPTION_COLUMN = "bookshelves_description"
@@ -29,19 +30,20 @@ val serializer = SetSerializer(String.serializer())
  * Entity for a bookshelf
  * This entity is used only for defining the table in the database.
  * The class we use for bookshelves in the app is Bookshelf, which doesn't
- * include the last synced volumes, to reduce access to a possibly large blob
- * Bookshelves to not participate in undo/redo, but the tagging/untagging
+ * include the last synced volumes, to reduce access to a possibly large blob.
+ * Bookshelves do not participate in undo/redo, but the tagging/untagging
  * when refreshing bookshelves can be undone/redone.
  */
 @Entity(tableName = BOOKSHELVES_TABLE,
     indices = [
         Index(value = [BOOKSHELVES_ID_COLUMN], unique = true),
-        Index(value = [BOOKSHELVES_BOOKSHELF_ID_COLUMN]),
+        Index(value = [BOOKSHELVES_BOOKSHELF_SOURCE_ID_COLUMN, BOOKSHELVES_BOOKSHELF_ID_COLUMN]),
     ]
 )
 data class BookshelfEntity(
     @PrimaryKey(autoGenerate = true) @ColumnInfo(name = BOOKSHELVES_ID_COLUMN) var id: Long,
-    @ColumnInfo(name = BOOKSHELVES_BOOKSHELF_ID_COLUMN, defaultValue = "0") var bookshelfId: Int,
+    @ColumnInfo(name = BOOKSHELVES_BOOKSHELF_SOURCE_ID_COLUMN) var bookshelfSourceId: String?,
+    @ColumnInfo(name = BOOKSHELVES_BOOKSHELF_ID_COLUMN) var bookshelfId: String,
     @ColumnInfo(name = BOOKSHELVES_TITLE_COLUMN, defaultValue = "") var title: String,
     @ColumnInfo(name = BOOKSHELVES_DESCRIPTION_COLUMN, defaultValue = "NULL") var description: String?,
     @ColumnInfo(name = BOOKSHELVES_SELF_LINK_COLUMN, defaultValue = "NULL") var selfLink: String?,
@@ -57,6 +59,7 @@ data class BookshelfEntity(
         other as BookshelfEntity
 
         if (id != other.id) return false
+        if (bookshelfSourceId != other.bookshelfSourceId) return false
         if (bookshelfId != other.bookshelfId) return false
         if (modified != other.modified) return false
         if (booksModified != other.booksModified) return false
@@ -71,7 +74,8 @@ data class BookshelfEntity(
 
     override fun hashCode(): Int {
         var result = id.hashCode()
-        result = 31 * result + bookshelfId
+        result = 31 * result + bookshelfSourceId.hashCode()
+        result = 31 * result + bookshelfId.hashCode()
         result = 31 * result + modified.hashCode()
         result = 31 * result + booksModified.hashCode()
         result = 31 * result + booksLastUpdate.hashCode()
@@ -90,7 +94,8 @@ data class BookshelfEntity(
  */
 data class Bookshelf(
     @ColumnInfo(name = BOOKSHELVES_ID_COLUMN) var id: Long,
-    @ColumnInfo(name = BOOKSHELVES_BOOKSHELF_ID_COLUMN, defaultValue = "0") var bookshelfId: Int,
+    @ColumnInfo(name = BOOKSHELVES_BOOKSHELF_SOURCE_ID_COLUMN) var bookshelfSourceId: String,
+    @ColumnInfo(name = BOOKSHELVES_BOOKSHELF_ID_COLUMN) var bookshelfId: String,
     @ColumnInfo(name = BOOKSHELVES_TITLE_COLUMN, defaultValue = "") var title: String,
     @ColumnInfo(name = BOOKSHELVES_DESCRIPTION_COLUMN, defaultValue = "NULL") var description: String?,
     @ColumnInfo(name = BOOKSHELVES_SELF_LINK_COLUMN, defaultValue = "NULL") var selfLink: String?,
@@ -165,8 +170,8 @@ abstract class BookshelvesDao(private val db: BookDatabase) {
      * @return The BookshelfEntity or null if not found
      */
     @RewriteQueriesToDropUnusedColumns
-    @Query("SELECT * FROM $BOOKSHELVES_TABLE WHERE $BOOKSHELVES_BOOKSHELF_ID_COLUMN = :bookshelfId LIMIT 1")
-    abstract suspend fun findBookshelfByBookshelfId(bookshelfId: Int): Bookshelf?
+    @Query("SELECT * FROM $BOOKSHELVES_TABLE WHERE $BOOKSHELVES_BOOKSHELF_SOURCE_ID_COLUMN = :bookshelfSourceId AND $BOOKSHELVES_BOOKSHELF_ID_COLUMN = :bookshelfId LIMIT 1")
+    abstract suspend fun findBookshelfByBookshelfId(bookshelfSourceId: String?, bookshelfId: String): Bookshelf?
 
     @Transaction
     open suspend fun add(bookshelfEntity: Bookshelf): Long {
@@ -284,7 +289,7 @@ abstract class BookshelvesDao(private val db: BookDatabase) {
     }
 
     companion object {
-        // Type convert to convert between dates in the data base, which are longs, and Date objects
+        // Type convert to convert between dates in the database, which are longs, and Date objects
         @OptIn(ExperimentalSerializationApi::class)
         fun ByteArray?.toStringSet(): Set<String> {
             return if (this == null || isEmpty())
@@ -295,7 +300,7 @@ abstract class BookshelvesDao(private val db: BookDatabase) {
 
         @OptIn(ExperimentalSerializationApi::class)
         fun Set<String>?.fromStringSet(): ByteArray? {
-            return if (this == null || isEmpty())
+            return if (isNullOrEmpty())
                 null
             else
                 ProtoBuf.encodeToByteArray(serializer, this)

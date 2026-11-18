@@ -111,7 +111,7 @@ internal class BookshelvesViewModel(private val app: Application) : AndroidViewM
         // Don't try to clear the shelf, if we are making the link
         if (shelf.tag != null && clearShelf) {
             // Get the books on the shelf - we only need the volume id
-            val books = lookup.getBookshelfBooksMap(helper, GoogleBookLookup.kSourceId, shelf.bookshelf.bookshelfId.toString()).values.mapNotNull { it.book.volumeId }
+            val books = lookup.getBookshelfBooksMap(helper, shelf.bookshelf.bookshelfSourceId, shelf.bookshelf.bookshelfId).values.map { it.book.volumeId }
             val lastVolumes = repo.getLastShelfVolumes(shelf.bookshelf.id).toMutableSet()
             if (books.isNotEmpty()) {
                 // We have some books to clear
@@ -127,7 +127,7 @@ internal class BookshelvesViewModel(private val app: Application) : AndroidViewM
                         (progress?.canceled == true).apply {
                             // Delete the next book
                             progress?.nextBook()
-                            lookup.deleteVolumeFromShelf(helper, GoogleBookLookup.kSourceId, shelf.bookshelf.bookshelfId.toString(), volume)
+                            lookup.deleteVolumeFromShelf(helper, shelf.bookshelf.bookshelfSourceId, shelf.bookshelf.bookshelfId, volume)
                             lastVolumes.remove(volume)
                         }
 
@@ -169,22 +169,22 @@ internal class BookshelvesViewModel(private val app: Application) : AndroidViewM
             // Get the list from Google. Run this on an IO thread
             val google = async(Dispatchers.IO) {
                 lookup.getBookShelves(helper)?.toMutableList()?.also { list ->
-                    list.sortBy { it.bookshelfId }
+                    list.sortWith(compareBy({ it.bookshelfSourceId }, { it.bookshelfId }))
                 }
             }
             // Get the list from the database. Room will run this on a different thread
             val local = async {
                 repo.getBookShelves().toMutableList().also { list ->
-                    list.sortBy { it.bookshelf.bookshelfId }
+                    list.sortWith(compareBy({ it.bookshelf.bookshelfSourceId }, { it.bookshelf.bookshelfId }))
                 }
             }
             // Get the two lists when they are done
             googleShelfList = google.await()
             localShelfList = local.await()
             /// Count shelves
-            progress?.shelfCount = mutableSetOf<Int>().apply {
-                googleShelfList?.forEach { add(it.bookshelfId) }
-                localShelfList.forEach { add(it.bookshelf.bookshelfId) }
+            progress?.shelfCount = mutableSetOf<Pair<String,String>>().apply {
+                googleShelfList?.forEach { add(Pair(it.bookshelfSourceId,it.bookshelfId)) }
+                localShelfList.forEach { add(Pair(it.bookshelf.bookshelfSourceId,it.bookshelf.bookshelfId)) }
             }.size
         }
 
@@ -206,7 +206,7 @@ internal class BookshelvesViewModel(private val app: Application) : AndroidViewM
                     // compare the current bookshelf ids
                     when {
                         // If the Google bookshelf ids are the same
-                        lbs?.bookshelf?.bookshelfId == gbs?.bookshelfId -> {
+                        lbs?.bookshelf?.bookshelfSourceId == gbs?.bookshelfSourceId && lbs?.bookshelf?.bookshelfId == gbs?.bookshelfId -> {
                             // Update local bookshelf with data from Google
                             refreshShelfAndBooks(helper, lbs!!, gbs!!, refreshBooks, progress, handleConflicts)
                             // Pop next shelves from the list
@@ -215,7 +215,7 @@ internal class BookshelvesViewModel(private val app: Application) : AndroidViewM
                         }
 
                         // New shelf from Google
-                        lbs == null || (gbs != null && lbs.bookshelf.bookshelfId < gbs.bookshelfId) -> {
+                        lbs == null || (gbs != null && (lbs.bookshelf.bookshelfSourceId < gbs.bookshelfSourceId || (lbs.bookshelf.bookshelfSourceId == gbs.bookshelfSourceId && lbs.bookshelf.bookshelfId < gbs.bookshelfId))) -> {
                             progress?.nextShelf(gbs!!.title)
                             // Add google bookshelf to database
                             repo.addBookshelf(gbs!!)
@@ -265,7 +265,7 @@ internal class BookshelvesViewModel(private val app: Application) : AndroidViewM
         // The current volumes on the shelf in Google books. The map maps volume id to the book
         val currentShelfMap: Map<String, BookAndAuthors>
         try {
-            currentShelfMap = lookup.getBookshelfBooksMap(helper, GoogleBookLookup.kSourceId, shelf.bookshelfId.toString())
+            currentShelfMap = lookup.getBookshelfBooksMap(helper, shelf.bookshelfSourceId, shelf.bookshelfId)
         } catch(_: GoogleJsonResponseException){
             progress?.runForUI {
                 Toast(it).apply {
@@ -281,8 +281,8 @@ internal class BookshelvesViewModel(private val app: Application) : AndroidViewM
         // The current books tagged by the linked tag. The map maps volume id to the book
         // Filter out books that aren't from Google books and don't have a volume id
         val curDbMap: Map<String, BookAndAuthors> = repo.getTaggedBooks(tag.id)
-            .filter { it.book.sourceId == GoogleBookLookup.kSourceId && it.book.volumeId != null }
-            .associateBy { it.book.volumeId!! }
+            .filter { it.book.sourceId == GoogleBookLookup.kSourceId }
+            .associateBy { it.book.volumeId }
 
         // Figure out what changed
         // Map of books currently on the shelf that were not supposed to be there the last time we merged
@@ -325,13 +325,13 @@ internal class BookshelvesViewModel(private val app: Application) : AndroidViewM
                 if (it.book.isSelected) {
                     // Selected means we want to keep the book
                     // so remove it from the delete and untag lists
-                    untagInDb.remove(it.book.volumeId!!)
-                    deleteFromShelf.remove(it.book.volumeId!!)
+                    untagInDb.remove(it.book.volumeId)
+                    deleteFromShelf.remove(it.book.volumeId)
                 } else {
                     // Unselected means we don't want to keep the book
                     // so remove it from the add and tag list
-                    tagInDb.remove(it.book.volumeId!!)
-                    addToShelf.remove(it.book.volumeId!!)
+                    tagInDb.remove(it.book.volumeId)
+                    addToShelf.remove(it.book.volumeId)
                 }
             }
         }
@@ -355,7 +355,7 @@ internal class BookshelvesViewModel(private val app: Application) : AndroidViewM
                         (progress?.canceled == true).apply {
                             progress?.nextBook()
                             // If we do have the book, then tag it
-                            repo.getBookIdByVolumeId(book.book.sourceId!!, book.book.volumeId!!)?.let {
+                            repo.getBookIdByVolumeId(book.book.sourceId, book.book.volumeId)?.let {
                                 // Make sure it isn't already tagged
                                 if (!curDbMap.containsKey(book.book.volumeId)) {
                                     bookId[0] = it
@@ -367,7 +367,7 @@ internal class BookshelvesViewModel(private val app: Application) : AndroidViewM
                                 repo.addOrUpdateBook(book) { true }
                             }
                             // Add the book to the last set of tagged books
-                            nextShelfSet.add(book.book.volumeId!!)
+                            nextShelfSet.add(book.book.volumeId)
                         }
                     } == null && finished
 
@@ -395,7 +395,7 @@ internal class BookshelvesViewModel(private val app: Application) : AndroidViewM
                     finished = deleteFromShelf.firstOrNull {
                         (progress?.canceled == true).apply {
                             progress?.nextBook()
-                            lookup.deleteVolumeFromShelf(helper, GoogleBookLookup.kSourceId, shelf.bookshelfId.toString(), it)
+                            lookup.deleteVolumeFromShelf(helper, shelf.bookshelfSourceId, shelf.bookshelfId, it)
                             nextShelfSet.remove(it)
                         }
                     } == null && finished
@@ -404,8 +404,8 @@ internal class BookshelvesViewModel(private val app: Application) : AndroidViewM
                     finished = addToShelf.values.firstOrNull {
                         (progress?.canceled == true).apply {
                             progress?.nextBook()
-                            lookup.addVolumeToShelf(helper, GoogleBookLookup.kSourceId, shelf.bookshelfId.toString(), it.book.volumeId!!)
-                            nextShelfSet.add(it.book.volumeId!!)
+                            lookup.addVolumeToShelf(helper, shelf.bookshelfSourceId, shelf.bookshelfId, it.book.volumeId)
+                            nextShelfSet.add(it.book.volumeId)
                         }
                     } == null && finished
                 }
@@ -439,7 +439,7 @@ internal class BookshelvesViewModel(private val app: Application) : AndroidViewM
     ) {
         // Get the list from Google. Run this on an IO thread
         withContext(Dispatchers.IO) {
-            lookup.getBookShelf(helper, GoogleBookLookup.kSourceId, shelf.bookshelf.bookshelfId.toString())
+            lookup.getBookShelf(helper, shelf.bookshelf.bookshelfSourceId, shelf.bookshelf.bookshelfId)
         }?.let {
             progress?.shelfCount = 1
             repo.withUndo(app.applicationContext.getString(R.string.refresh_one_book, shelf.bookshelf.title)) {
@@ -474,6 +474,7 @@ internal class BookshelvesViewModel(private val app: Application) : AndroidViewM
             // Update the bookshelf
             shelf.bookshelf.title = from.title
             shelf.bookshelf.description = from.description
+            shelf.bookshelf.bookshelfSourceId = from.bookshelfSourceId
             shelf.bookshelf.bookshelfId = from.bookshelfId
             shelf.bookshelf.selfLink = from.selfLink
             shelf.bookshelf.modified = from.modified
@@ -509,6 +510,7 @@ internal class BookshelvesViewModel(private val app: Application) : AndroidViewM
                 || this.description != from.description
                 || this.selfLink != from.selfLink
                 || this.bookshelfId != from.bookshelfId
+                || this.bookshelfSourceId != from.bookshelfSourceId
         }
     }
 }

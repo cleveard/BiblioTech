@@ -397,7 +397,7 @@ internal class OpenLibraryBookLookup(private val application: Application): Book
 
         val seriesOrder: Int? = null
         val series = if (volume.series_position > 0 && volume.series_name != null && volume.series_key != null)
-            SeriesEntity(0L, volume.series_key, volume.series_name, 0)
+            SeriesEntity(0L, kSourceId, volume.series_key, volume.series_name, 0)
         else
             null
 
@@ -457,7 +457,8 @@ internal class OpenLibraryBookLookup(private val application: Application): Book
         // return the Bookshelf object. We must have the shelf id and title
         return Bookshelf(
             id = 0L,
-            bookshelfId = 0,//shelf.url,
+            bookshelfSourceId = kSourceId,
+            bookshelfId = "0",//shelf.url,
             title = shelf.name,
             description = "",
             selfLink = "$kEndPoint/${shelf.url}",

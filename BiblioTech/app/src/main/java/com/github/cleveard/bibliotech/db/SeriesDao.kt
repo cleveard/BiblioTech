@@ -5,6 +5,7 @@ import java.lang.StringBuilder
 
 const val SERIES_TABLE = "series"
 const val SERIES_ID_COLUMN = "series_id"
+const val SERIES_SERIES_SOURCE_ID_COLUMN = "series_source_id"
 const val SERIES_SERIES_ID_COLUMN = "series_series_id"
 const val SERIES_TITLE_COLUMN = "series_title"
 
@@ -14,11 +15,12 @@ const val SERIES_FLAG_COLUMN = "series_flag"
     tableName = SERIES_TABLE,
     indices = [
         Index(value = [SERIES_ID_COLUMN], unique = true),
-        Index(value = [SERIES_SERIES_ID_COLUMN])
+        Index(value = [SERIES_SERIES_SOURCE_ID_COLUMN, SERIES_SERIES_ID_COLUMN])
     ]
 )
 data class SeriesEntity(
     @PrimaryKey(autoGenerate = true) @ColumnInfo(name = SERIES_ID_COLUMN) var id: Long,
+    @ColumnInfo(name = SERIES_SERIES_SOURCE_ID_COLUMN) var seriesSourceId: String,
     @ColumnInfo(name = SERIES_SERIES_ID_COLUMN) var seriesId: String,
     @ColumnInfo(name = SERIES_TITLE_COLUMN) var title: String,
     @ColumnInfo(name = SERIES_FLAG_COLUMN, defaultValue = "0") var flags: Int
@@ -50,13 +52,13 @@ abstract class SeriesDao(private val db: BookDatabase) {
      * @param seriesId The series id
      * @return The SeriesEntity or null if not found
      */
-    @Query("SELECT * FROM $SERIES_TABLE WHERE ( $SERIES_SERIES_ID_COLUMN = :seriesId ) AND ( ( $SERIES_FLAG_COLUMN & ${SeriesEntity.HIDDEN} ) = 0 ) LIMIT 1")
-    abstract suspend fun findSeriesBySeriesId(seriesId: String): SeriesEntity?
+    @Query("SELECT * FROM $SERIES_TABLE WHERE ( $SERIES_SERIES_SOURCE_ID_COLUMN = :sourceId AND $SERIES_SERIES_ID_COLUMN = :seriesId ) AND ( ( $SERIES_FLAG_COLUMN & ${SeriesEntity.HIDDEN} ) = 0 ) LIMIT 1")
+    abstract suspend fun findSeriesBySeriesId(sourceId: String?, seriesId: String): SeriesEntity?
 
     @Transaction
     open suspend fun addWithUndo(seriesEntity: SeriesEntity): Long {
         // If the series is already in the database, then use it
-        (findSeriesBySeriesId(seriesEntity.seriesId)?.also {
+        (findSeriesBySeriesId(seriesEntity.seriesSourceId, seriesEntity.seriesId)?.also {
             seriesEntity.id = it.id
             if (it.title != seriesEntity.title
                 && !UndoRedoDao.OperationType.CHANGE_SERIES.recordUpdate(db.getUndoRedoDao(), it.id) {

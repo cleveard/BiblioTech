@@ -77,8 +77,8 @@ class DateConverters {
 )
 data class BookEntity(
     @PrimaryKey(autoGenerate = true) @ColumnInfo(name = BOOK_ID_COLUMN) var id: Long,
-    @ColumnInfo(name = VOLUME_ID_COLUMN) var volumeId: String?,
-    @ColumnInfo(name = SOURCE_ID_COLUMN) var sourceId: String?,
+    @ColumnInfo(name = VOLUME_ID_COLUMN) var volumeId: String,
+    @ColumnInfo(name = SOURCE_ID_COLUMN) var sourceId: String,
     @ColumnInfo(name = TITLE_COLUMN,defaultValue = "") var title: String,
     @ColumnInfo(name = SUBTITLE_COLUMN,defaultValue = "") var subTitle: String,
     @ColumnInfo(name = DESCRIPTION_COLUMN,defaultValue = "") var description: String,
@@ -268,6 +268,7 @@ data class BookAndAuthors(
         series?.let {
             dest.writeByte(1.toByte())
             dest.writeLong(it.id)
+            dest.writeString(it.seriesSourceId)
             dest.writeString(it.seriesId)
             dest.writeString(it.title)
             dest.writeInt(it.flags)
@@ -354,8 +355,8 @@ data class BookAndAuthors(
             val flags = src.readInt()
             return BookEntity(
                 id = id,
-                volumeId = volumeId,
-                sourceId = sourceId,
+                volumeId = volumeId!!,
+                sourceId = sourceId!!,
                 title = title?:"",
                 subTitle = subTitle?:"",
                 description = description?:"",
@@ -377,11 +378,13 @@ data class BookAndAuthors(
             if (src.readByte() == 0.toByte())
                 return null
             val id = src.readLong()
+            val seriesSourceId = src.readString()
             val seriesId = src.readString()
             val title = src.readString()
             val flag = src.readInt()
             return SeriesEntity(
                 id = id,
+                seriesSourceId = seriesSourceId!!,
                 seriesId = seriesId!!,
                 title = title!!,
                 flag
@@ -543,13 +546,6 @@ abstract class BookDao(private val db: BookDatabase) {
     protected open suspend fun addOrUpdateWithUndo(book: BookAndAuthors, callback: (suspend CoroutineScope.(conflict: BookAndAuthors) -> Boolean)?): Long {
         // Assume adding, set the added and modified time to now
         val time = Calendar.getInstance().time
-
-        // If either the volume or source ids are not null
-        // make sure both aren't null
-        if (book.book.volumeId != null || book.book.sourceId != null) {
-            book.book.volumeId = book.book.volumeId?: ""
-            book.book.sourceId = book.book.sourceId?: ""
-        }
 
         book.series = book.series?.let {
             // Series is not null

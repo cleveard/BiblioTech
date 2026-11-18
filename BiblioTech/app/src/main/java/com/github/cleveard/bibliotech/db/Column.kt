@@ -39,7 +39,7 @@ enum class Column(val desc: ColumnDataDescriptor) {
     CATEGORIES(categories),
     /** Source of book details */
     SOURCE(source),
-    /** Id of book details in the source */
+    /** ID of book details in the source */
     SOURCE_ID(sourceId),
     /** ISBNs */
     ISBN(isbns),
@@ -806,7 +806,7 @@ private val source = object: ColumnDataDescriptor(
 
     /** @inheritDoc */
     override fun getValue(book: BookAndAuthors): String {
-        return book.book.sourceId?: ""
+        return book.book.sourceId
     }
 
     /** @inheritDoc */
@@ -821,7 +821,7 @@ private val source = object: ColumnDataDescriptor(
     }
 }
 
-/** Id of book details in the source */
+/** ID of book details in the source */
 private val sourceId = object: ColumnDataDescriptor(
     arrayOf("ifnull($VOLUME_ID_COLUMN, '')"),
     R.string.volume,
@@ -834,7 +834,7 @@ private val sourceId = object: ColumnDataDescriptor(
 
     /** @inheritDoc */
     override fun getValue(book: BookAndAuthors): String {
-        return book.book.volumeId?: ""
+        return book.book.volumeId
     }
 }
 

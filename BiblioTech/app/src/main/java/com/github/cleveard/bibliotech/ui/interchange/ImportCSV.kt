@@ -157,11 +157,11 @@ class ImportCSV {
                 columnId = BOOK_VALUE
             ),
             VOLUME_ID_COLUMN to ImportColumn(
-                {v, a ->  book.volumeId = v.ifEmpty { null }; a },
+                {v, a ->  book.volumeId = v.ifEmpty { "" }; a },
                 columnId = BOOK_VALUE
             ),
             SOURCE_ID_COLUMN to ImportColumn(
-                {v, a ->  book.sourceId = v.ifEmpty { null }; a },
+                {v, a ->  book.sourceId = v.ifEmpty { "" }; a },
                 columnId = BOOK_VALUE
             ),
             DESCRIPTION_COLUMN to ImportColumn(
@@ -384,11 +384,11 @@ class ImportCSV {
         }
 
         /**
-         * Add selected records to data base
+         * Add selected records to database
          */
         abstract suspend fun addSelectedRecords()
 
-        /** Setup the adapter to show the imported books */
+        /** Set up the adapter to show the imported books */
         abstract fun startAdapter(content: View): RecyclerView.Adapter<*>
 
         /** Shut down the adapter */
@@ -436,8 +436,8 @@ class ImportCSV {
                                 id = 0L,
                                 title = "",
                                 subTitle = "",
-                                sourceId = null,
-                                volumeId = null,
+                                sourceId = "",
+                                volumeId = "",
                                 description = "",
                                 pageCount = 0,
                                 bookCount = 0,
@@ -477,7 +477,7 @@ class ImportCSV {
                         // If a category was allocated make sure it isn't a duplicated
                         if ((allocated and CATEGORY_VALUE) != 0)
                             (book.categories as ArrayList).popDuplicate { category.isEmpty() }
-                        // If a author was allocated make sure it isn't a duplicated
+                        // If an author was allocated make sure it isn't a duplicated
                         if ((allocated and TAG_VALUE) != 0)
                             (book.tags as ArrayList).popDuplicate({ this.name == it.name }) { name.isEmpty() }
                     } ?: ++invalidCount  // Invalid input
@@ -786,13 +786,13 @@ class ImportCSV {
 
         // If we got filter columns, then return a ViewHandler
         if (viewColumns.isNotEmpty()) {
-            // For views we need both a name and filter column
+            // For views, we need both a name and filter column
             if (!viewColumns.containsKey(VIEWS_NAME_COLUMN) && ! viewColumns.containsKey(VIEWS_FILTER_COLUMN))
                 throw ImportError(ImportError.ErrorCode.BAD_FORMAT, "View import must contain \"$VIEWS_NAME_COLUMN\" and \"$VIEWS_FILTER_COLUMN\"")
             return ViewHandler(repo, resolution, inContext, viewColumns)
         }
 
-        // For books we need both a title and author column
+        // For books, we need both a title and author column
         if (!bookColumns.containsKey(TITLE_COLUMN) && !bookColumns.containsKey(AUTHOR_NAME))
             throw ImportError(ImportError.ErrorCode.BAD_FORMAT, "Book import must contain \"$TITLE_COLUMN\" and \"${AUTHOR_NAME}\"")
         return BookHandler(repo, resolution, inContext, inScope, bookColumns)

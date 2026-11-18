@@ -197,12 +197,12 @@ internal class UpdateSeriesFragment : Fragment() {
                 // Get the repo
                 val repo = viewModel.repo
                 // Get the book from Google books
-                val online = viewModel.lookup.getVolume(requireActivity() as AuthHelper, book.book.sourceId, book.book.volumeId!!)
+                val online = viewModel.lookup.getVolume(requireActivity() as AuthHelper, book.book.sourceId, book.book.volumeId)
                 // If we have a series, then we need to add make sure it
                 // is in the database.
                 online?.series?.let { series ->
                     // Lookup the series in the database
-                    (repo.findSeriesBySeriesId(series.seriesId) ?: run {
+                    (repo.findSeriesBySeriesId(book.book.sourceId, series.seriesId) ?: run {
                         // We didn't find it, so look up the series on Google books
                         viewModel.lookup.getSeries(requireActivity() as AuthHelper, book.book.sourceId, series.seriesId)
                     })?.let {

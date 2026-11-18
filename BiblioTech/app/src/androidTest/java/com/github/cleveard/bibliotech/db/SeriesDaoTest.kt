@@ -5,6 +5,8 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.rule.DisableOnAndroidDebug
+import com.github.cleveard.bibliotech.booksource.gb.GoogleBookLookup
+import com.github.cleveard.bibliotech.booksource.ol.OpenLibraryBookLookup
 import com.github.cleveard.bibliotech.testutils.UndoTracker
 import com.google.common.truth.Truth.assertWithMessage
 import kotlinx.coroutines.runBlocking
@@ -54,9 +56,9 @@ class SeriesDaoTest {
     private suspend fun doTestAddUpdateDelete() {
         val seriesDao = db.getSeriesDao()
         val series = listOf(
-            SeriesEntity(id = 0L, seriesId = "series1", title = "title1", flags = 0),
-            SeriesEntity(id = 0L, seriesId = "series\\", title = "title\\", flags = 0),
-            SeriesEntity(id = 0L, seriesId = "series%", title = "title%", flags = 0),
+            SeriesEntity(id = 0L, GoogleBookLookup.kSourceId, seriesId = "series1", title = "title1", flags = 0),
+            SeriesEntity(id = 0L, OpenLibraryBookLookup.kSourceId, seriesId = "series\\", title = "title\\", flags = 0),
+            SeriesEntity(id = 0L, GoogleBookLookup.kSourceId, seriesId = "series%", title = "title%", flags = 0),
         )
 
         // Add series
@@ -64,13 +66,13 @@ class SeriesDaoTest {
             // Add some categories and books
             for (s in series) {
                 assertWithMessage("Add %s", s.title).apply {
-                    // Add an series
+                    // Add a series
                     s.id = 0L
                     seriesDao.addWithUndo(s)
                     // Check the id
                     that(s.id).isNotEqualTo(0L)
                     // Look it up by name and check that
-                    val foundCategory = seriesDao.findSeriesBySeriesId(s.seriesId)
+                    val foundCategory = seriesDao.findSeriesBySeriesId(s.seriesSourceId, s.seriesId)
                     that(foundCategory).isEqualTo(s)
                 }
             }
@@ -84,7 +86,7 @@ class SeriesDaoTest {
             s = series[2].copy(id = 0L, title = "title2")
             seriesDao.addWithUndo(s)
             assertWithMessage("Update %s", s.title).apply {
-                that(seriesDao.findSeriesBySeriesId(s.seriesId)).isEqualTo(s)
+                that(seriesDao.findSeriesBySeriesId(s.seriesSourceId, s.seriesId)).isEqualTo(s)
                 series[2].title = s.title
                 that(s).isEqualTo(series[2])
             }
