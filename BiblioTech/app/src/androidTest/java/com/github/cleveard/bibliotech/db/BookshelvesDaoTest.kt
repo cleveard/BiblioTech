@@ -71,7 +71,11 @@ class BookshelvesDaoTest {
         }
 
         // Check that we can update last sync volumes
-        val volumes = setOf("volume1, volume2, volume3")
+        val volumes = setOf(
+            "volume1",
+            "volume2",
+            "volume3"
+        )
         assertWithMessage("update last sync volumes").apply {
             that(bookshelvesDao.updateLastShelfVolumes(shelves[0].id, 4L, volumes)).isEqualTo(1)
             that(bookshelvesDao.getLastShelfVolumes(shelves[0].id)).isEqualTo(volumes)

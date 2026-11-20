@@ -146,6 +146,8 @@ class BookTagDaoTest {
         ).buildFilter(context, arrayOf(BOOK_ID_COLUMN), true)
 
         var tagList: List<TagEntity>?
+        // Add the tags for the books
+        addTags(books, emptyArray())
         assertWithMessage("Delete keep tags").apply {
             // Delete the tags for books[0]. Check that two book-tag links are deleted
             that(bookTagDao.deleteSelectedBooksWithUndo(arrayOf(books[0].book.id))).isEqualTo(2)
@@ -165,8 +167,7 @@ class BookTagDaoTest {
         }
 
         // Add the tags for the books, again
-        // Add the tags for the books
-        var tags: List<TagEntity> = addTags(books, emptyArray())
+        var tags = addTags(books, emptyArray())
         assertWithMessage("Delete delete tags").apply {
             // Delete the tags for books[0]. Check that two book-tag links are deleted
             that(bookTagDao.deleteSelectedBooksWithUndo(arrayOf(books[0].book.id), true)).isEqualTo(2)
