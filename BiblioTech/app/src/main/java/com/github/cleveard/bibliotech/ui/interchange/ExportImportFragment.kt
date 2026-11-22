@@ -40,6 +40,9 @@ import com.github.cleveard.bibliotech.db.ISBN_COLUMN
 import com.github.cleveard.bibliotech.db.LARGE_THUMB_COLUMN
 import com.github.cleveard.bibliotech.db.PAGE_COUNT_COLUMN
 import com.github.cleveard.bibliotech.db.RATING_COLUMN
+import com.github.cleveard.bibliotech.db.SERIES_ORDER_COLUMN
+import com.github.cleveard.bibliotech.db.SERIES_SERIES_ID_COLUMN
+import com.github.cleveard.bibliotech.db.SERIES_TITLE_COLUMN
 import com.github.cleveard.bibliotech.db.SMALL_THUMB_COLUMN
 import com.github.cleveard.bibliotech.db.SOURCE_ID_COLUMN
 import com.github.cleveard.bibliotech.db.SUBTITLE_COLUMN
@@ -103,7 +106,10 @@ class ExportImportFragment : Fragment() {
             ExportColumn(CATEGORY_COLUMN) { if (it >= categories.size) "" else categories[it].category },
             ExportColumn(TAGS_NAME_COLUMN) { if (it >= tags.size) "" else tags[it].name },
             ExportColumn(TAGS_DESC_COLUMN) { if (it >= tags.size) "" else tags[it].desc },
-            ExportColumn(ISBN_COLUMN) { if (it >= isbns.size) "" else isbns[it].isbn }
+            ExportColumn(ISBN_COLUMN) { if (it >= isbns.size) "" else isbns[it].isbn },
+            ExportColumn(SERIES_ORDER_COLUMN) { index-> book.seriesOrder?.let { if (index > 0) "" else it.toString()}?: "" },
+            ExportColumn(SERIES_SERIES_ID_COLUMN) { index-> series?.let { if (index > 0) "" else it.seriesId}?: "" },
+            ExportColumn(SERIES_TITLE_COLUMN) { index-> series?.let { if (index > 0) "" else it.title}?: "" }
         )
 
         /** Array view of columns we export */

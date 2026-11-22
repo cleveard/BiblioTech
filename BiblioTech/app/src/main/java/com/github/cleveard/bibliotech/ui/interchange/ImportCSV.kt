@@ -142,6 +142,8 @@ class ImportCSV {
         private const val CATEGORY_VALUE = 8
         /** ColumnId for values in the isbn entity */
         private const val ISBN_VALUE = 16
+        /** ColumnId for values in the series entity */
+        private const val SERIES_VALUE = 32
         /** The list of book columns we import */
         private val importBookColumns = mapOf<String, ImportColumn<BookAndAuthors>>(
             BOOK_ID_COLUMN to ImportColumn(
@@ -223,6 +225,18 @@ class ImportCSV {
             ISBN_COLUMN to ImportColumn(
                 {v, a ->  newIsbn(a).isbn = v; a or ISBN_VALUE },
                 columnId = 0
+            ),
+            SERIES_ORDER_COLUMN to ImportColumn(
+                {v, a -> book.seriesOrder = v.toInt(); a },
+                BOOK_VALUE
+            ),
+            SERIES_SERIES_ID_COLUMN to ImportColumn(
+                {v, a -> newSeries(a).seriesId = v; a or SERIES_VALUE},
+                SERIES_VALUE
+            ),
+            SERIES_TITLE_COLUMN to ImportColumn(
+                {v, a -> newSeries(a).title = v; a or SERIES_VALUE},
+                SERIES_VALUE
             )
         )
 
@@ -266,6 +280,12 @@ class ImportCSV {
             if ((allocated and TAG_VALUE) == 0)
                 (tags as ArrayList).add(TagEntity(id = 0L, name = "", desc = "", flags = 0))
             return tags.last()
+        }
+
+        private fun BookAndAuthors.newSeries(allocated: Int): SeriesEntity {
+            return series?: SeriesEntity(id = 0L, seriesId = "", seriesSourceId = "", title = "", flags = 0).also {
+                series = it
+            }
         }
 
         private fun BookAndAuthors.newIsbn(allocated: Int): IsbnEntity {
@@ -369,6 +389,8 @@ class ImportCSV {
                         }
                     }
                 } catch (_: SQLiteException) {
+                    0L
+                } catch (_: ImportError) {
                     0L
                 }
                 if (id == 0L) {
@@ -480,6 +502,9 @@ class ImportCSV {
                         // If an author was allocated make sure it isn't a duplicated
                         if ((allocated and TAG_VALUE) != 0)
                             (book.tags as ArrayList).popDuplicate({ this.name == it.name }) { name.isEmpty() }
+                        // Make sure series have both an id and a title
+                        if (book.series?.let { it.title.isNotEmpty() && it.seriesId.isNotEmpty() } == false)
+                            ++invalidCount
                     } ?: ++invalidCount  // Invalid input
                 }
             } catch (_: NumberFormatException) {
@@ -501,6 +526,11 @@ class ImportCSV {
          */
         override suspend fun addToDatabase(data: BookAndAuthors, conflictCallback: suspend CoroutineScope.(conflict: BookAndAuthors) -> Boolean): Long {
             data.book.id = 0L
+            data.series?.let {
+                if (it.seriesId == "" || it.title == "")
+                    throw ImportError(ImportError.ErrorCode.BAD_FORMAT, "Series need both series id and title")
+                it.seriesSourceId = data.book.sourceId
+            }
             val id = repo.addOrUpdateBook(data, conflictCallback)
             if (records.isNotEmpty() && data == records.last())
                 data.book.id = records.size.toLong()
