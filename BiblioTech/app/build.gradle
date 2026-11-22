@@ -43,8 +43,8 @@ android {
         applicationId "com.github.cleveard.BiblioTech"
         minSdkVersion 26
         targetSdkVersion 36
-        versionCode 18
-        versionName "1.0.alpha19"
+        versionCode 19
+        versionName "1.0.alpha20"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
     compileOptions {
