@@ -31,6 +31,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import java.net.SocketTimeoutException
 import java.util.Calendar
+import kotlin.collections.flatten
 import kotlin.coroutines.resume
 import kotlin.math.roundToInt
 import kotlin.random.Random
@@ -225,18 +226,15 @@ internal class BookSourceManager(app: Application) {
      * each bookshelf in BiblioTech. The books from each source will
      * be managed in the list on the book's source.
      */
-    suspend fun getBookShelves(helper: AuthHelper): List<Bookshelf>? {
+    suspend fun getBookShelves(helper: AuthHelper): List<Bookshelf> {
         // Need to figure out how to integrate different
         // bookshelves and lists from different sources
-        return sources.firstOrNull {
-            it.sourceId == GoogleBookLookup.kSourceId
-        }.let {
-            if (it == null)
-                throw InvalidSourceException("Bad source ID", GoogleBookLookup.kSourceId)
-            if (!it.isEnabled)
-                throw BookSource.SourceNotEnabledException("Source is not enabled", GoogleBookLookup.kSourceId)
-            it.getBookShelves(helper)
-        }
+        return sources.map {
+            if (it.isEnabled)
+                it.getBookShelves(helper)
+            else
+                null
+        }.filterNotNull().flatten()
     }
 
     /**

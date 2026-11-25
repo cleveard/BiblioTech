@@ -1,11 +1,12 @@
 package com.github.cleveard.bibliotech.ui.bookshelves
 
+import android.annotation.SuppressLint
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
-import androidx.paging.PagingDataAdapter
 import androidx.recyclerview.widget.DiffUtil
+import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.github.cleveard.bibliotech.R
 import com.github.cleveard.bibliotech.db.BookshelfAndTag
@@ -14,22 +15,23 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 internal abstract class BookshelvesAdapter(private val scope: CoroutineScope) :
-    PagingDataAdapter<BookshelfAndTag, BookshelvesAdapter.ViewHolder>(DIFF_CALLBACK) {
+    ListAdapter<Map<Long, BookshelfAndTag>, BookshelvesAdapter.ViewHolder>(DIFF_CALLBACK) {
 
     companion object {
         /**
          * Comparisons for shelves
          */
         val DIFF_CALLBACK =
-            object: DiffUtil.ItemCallback<BookshelfAndTag>() {
+            object: DiffUtil.ItemCallback<Map<Long, BookshelfAndTag>>() {
                 override fun areItemsTheSame(
-                    oldShelf: BookshelfAndTag, newShelf: BookshelfAndTag
+                    oldShelf: Map<Long, BookshelfAndTag>, newShelf: Map<Long, BookshelfAndTag>
                 ): Boolean {
                     // User properties may have changed if reloaded from the DB, but ID is fixed
-                    return oldShelf.bookshelf.id == newShelf.bookshelf.id
+                    return oldShelf.keys == newShelf.keys
                 }
+                @SuppressLint("DiffUtilEquals")
                 override fun areContentsTheSame(
-                    oldShelf: BookshelfAndTag, newShelf: BookshelfAndTag
+                    oldShelf: Map<Long, BookshelfAndTag>, newShelf: Map<Long, BookshelfAndTag>
                 ): Boolean {
                     // NOTE: if you use equals, your object must properly override Object#equals()
                     // Incorrectly returning false here will result in too many animations.
@@ -41,19 +43,19 @@ internal abstract class BookshelvesAdapter(private val scope: CoroutineScope) :
     /**
      * Toggle the tag link for a bookshelf
      */
-    abstract suspend fun toggleTagAndBookshelfLink(shelf: BookshelfAndTag): Boolean
+    abstract suspend fun toggleTagAndBookshelfLink(shelves: Map<Long, BookshelfAndTag>): Boolean
 
     /**
      * Process a refresh clicked button press
      */
-    abstract suspend fun onRefreshClicked(shelf: BookshelfAndTag, button: MaterialButton)
+    abstract suspend fun onRefreshClicked(shelves: Map<Long, BookshelfAndTag>, button: MaterialButton)
 
     /**
      * ViewHolder for the adapter.
      */
     internal class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
         /** The bookshelf displayed in the view */
-        var shelf: BookshelfAndTag? = null
+        var shelves: Map<Long, BookshelfAndTag>? = null
     }
 
     /**
@@ -74,8 +76,9 @@ internal abstract class BookshelvesAdapter(private val scope: CoroutineScope) :
      * @inheritDoc
      */
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
-        val shelf = getItem(position)
-        holder.shelf = shelf
+        val shelves = getItem(position)
+        holder.shelves = shelves
+        val shelf = shelves?.values?.firstOrNull()
 
         fun goneOrVisible(id: Int, value: String?) {
             holder.itemView.findViewById<TextView>(id).let {
@@ -97,10 +100,10 @@ internal abstract class BookshelvesAdapter(private val scope: CoroutineScope) :
         holder.itemView.findViewById<MaterialButton>(R.id.linked).let<MaterialButton, Unit> { button ->
             button.isChecked = shelf?.tag != null
             button.setOnClickListener {
-                holder.shelf?.let {shelf ->
+                holder.shelves?.let { shelf ->
                     scope.launch {
-                        if (toggleTagAndBookshelfLink(shelf)) {
-                            button.isChecked = shelf.tag != null
+                        if (toggleTagAndBookshelfLink(shelves)) {
+                            button.isChecked = shelf.values.first().tag != null
                             notifyItemChanged(holder.bindingAdapterPosition)
                         }
                     }
@@ -110,7 +113,7 @@ internal abstract class BookshelvesAdapter(private val scope: CoroutineScope) :
         // Action to refresh the shelf and volumes
         holder.itemView.findViewById<MaterialButton>(R.id.refresh_shelf).let<MaterialButton, Unit> { button ->
             button.setOnClickListener {
-                holder.shelf?.let { shelf ->
+                holder.shelves?.let { shelf ->
                     scope.launch {
                         onRefreshClicked(shelf, button)
                         notifyItemChanged(holder.bindingAdapterPosition)

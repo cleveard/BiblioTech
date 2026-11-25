@@ -19,9 +19,6 @@ import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.viewModelScope
-import androidx.paging.Pager
-import androidx.paging.PagingConfig
-import androidx.paging.cachedIn
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.github.cleveard.bibliotech.AuthHelper
@@ -39,9 +36,7 @@ import com.github.cleveard.bibliotech.utils.coroutineAlert
 import com.google.android.material.button.MaterialButton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
@@ -59,11 +54,6 @@ class BookshelvesFragment : Fragment() {
     private val shelvesViewModel: BookshelvesViewModel by activityViewModels()
 
     /**
-     * Coroutine job for handling the pager flow
-     */
-    private lateinit var pagerJob: Job
-
-    /**
      * Tag recycler adapter
      */
     internal var bookshelveAdapter: BookshelvesAdapter? = null
@@ -74,8 +64,6 @@ class BookshelvesFragment : Fragment() {
     ): View {
         // Inflate the layout for this fragment
         val content = inflater.inflate(R.layout.fragment_bookshelves, container, false)
-        // Set up the bookshelf recycler view
-        setupRecyclerView(content)
         // Set up the fragment action menu. This fragment creates a separate toolbar
         // for its action menu
         setupActionMenu()
@@ -88,6 +76,9 @@ class BookshelvesFragment : Fragment() {
      */
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+
+        // Set up the bookshelf recycler view
+        setupRecyclerView(view)
 
         // Make sure we are logged in
         val loggedIn = BookCredentials.AccessType.BOOKSHELVES isSetIn shelvesViewModel.lookup.authorizedFor()
@@ -109,28 +100,12 @@ class BookshelvesFragment : Fragment() {
     }
 
     /**
-     * @inheritDoc
-     */
-    override fun onDestroyView() {
-        // Cancel the pager flow job
-        pagerJob.cancel()
-        super.onDestroyView()
-    }
-
-    /**
      * Set up the recycler view for tags
      */
     private fun setupRecyclerView(content: View) {
-        // Set up the pager for the tag recycler view
-        val config = PagingConfig(pageSize = 20)
-        val pager = Pager(
-            config
-        ) {
-            shelvesViewModel.repo.getShelves()
-        }
         val adapter = object: BookshelvesAdapter(shelvesViewModel.viewModelScope) {
-            override suspend fun toggleTagAndBookshelfLink(shelf: BookshelfAndTag): Boolean {
-                val clearShelf = if (shelf.tag != null) {
+            override suspend fun toggleTagAndBookshelfLink(shelves: Map<Long, BookshelfAndTag>): Boolean {
+                val clearShelf = if (shelves.values.first().tag != null) {
                     shelvesViewModel.viewModelScope.coroutineAlert(requireContext(), { 0 }) { alert ->
                         alert.builder
                             .setPositiveButton(R.string.yes, null)
@@ -146,22 +121,25 @@ class BookshelvesFragment : Fragment() {
                     }.show()
                 } else
                     1
-                return if (clearShelf > 0)
-                    shelvesViewModel.toggleTagAndBookshelfLink(
-                        requireActivity() as AuthHelper,
-                        shelf,
-                        clearShelf > 1,
-                        if (clearShelf > 1) ProgressDialog() else null)
-                else
+                return if (clearShelf > 0) {
+                    shelves.values.firstOrNull {
+                        shelvesViewModel.toggleTagAndBookshelfLink(
+                            requireActivity() as AuthHelper,
+                            it,
+                            clearShelf > 1,
+                            if (clearShelf > 1) ProgressDialog() else null
+                        )
+                    } == null
+                } else
                     false
             }
 
-            override suspend fun onRefreshClicked(shelf: BookshelfAndTag, button: MaterialButton) {
+            override suspend fun onRefreshClicked(shelves: Map<Long, BookshelfAndTag>, button: MaterialButton) {
                 ProgressDialog().run {
                     try {
                         shelvesViewModel.refreshShelfAndBooks(
                             requireActivity() as AuthHelper,
-                            shelf,
+                            shelves,
                             BookshelvesViewModel.RefreshBooks.ALWAYS,
                             it
                         ) { conflicts, addedToShelfCount ->
@@ -173,13 +151,19 @@ class BookshelvesFragment : Fragment() {
                 }
             }
         }
-        // Set up the flow for the pager
-        val flow = pager.flow
-            .cachedIn(shelvesViewModel.viewModelScope)
-        pagerJob = shelvesViewModel.viewModelScope.launch {
-            flow.collectLatest { data -> adapter.submitData(data)
+
+        var lastMap = mutableMapOf<Long, BookshelfAndTag>()
+        shelvesViewModel.shelves.observe(this.viewLifecycleOwner) {list ->
+            val chunks = list.sortedBy { it.bookshelf.title }
+                .fold(mutableListOf<Map<Long, BookshelfAndTag>>()) { acc, item ->
+                    if (acc.isEmpty() || acc.last().values.first().bookshelf.title != item.bookshelf.title)
+                        lastMap = mutableMapOf<Long, BookshelfAndTag>().also { map -> acc.add(map) }
+                    lastMap[item.bookshelf.id] = item
+                    acc
             }
+            adapter.submitList(chunks)
         }
+
         // Set the layout manager and adapter to the recycler view
         val shelves = content.findViewById<RecyclerView>(R.id.bookshelves)
         shelves.adapter = adapter

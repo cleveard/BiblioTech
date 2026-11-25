@@ -120,7 +120,7 @@ abstract class BookshelvesDao(private val db: BookDatabase) {
     @Transaction
     @RewriteQueriesToDropUnusedColumns
     @Query(value = "SELECT * FROM $BOOKSHELVES_TAGS_JOIN ORDER BY $BOOKSHELVES_TITLE_COLUMN")
-    abstract fun getShelvesAndTags(): PagingSource<Int, BookshelfAndTag>
+    abstract fun getShelvesAndTags(): LiveData<List<BookshelfAndTag>>
 
     /**
      * Get the paging source for all bookshelves

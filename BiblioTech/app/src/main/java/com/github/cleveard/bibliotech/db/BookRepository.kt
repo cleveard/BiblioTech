@@ -691,7 +691,7 @@ class BookRepository private constructor(context: Context) {
      * Get all shelves
      * @return PagingSource containing the shelves
      */
-    fun getShelves(): PagingSource<Int, BookshelfAndTag> {
+    fun getShelves(): LiveData<List<BookshelfAndTag>> {
         return db.getBookshelvesDao().getShelvesAndTags()
     }
 
