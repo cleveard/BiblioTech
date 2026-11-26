@@ -11,19 +11,33 @@ import io.ktor.client.plugins.cookies.CookiesStorage
 import io.ktor.client.plugins.cookies.matches
 import io.ktor.http.Cookie
 import io.ktor.http.Url
+import io.ktor.util.date.GMTDate
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import java.util.Calendar
 
 /**
  * Open library authentication
  * Open library doesn't require authentication to read data
  * We use the ktor cooking plugin for authentication.
  */
-class OpenLibraryAuth(context: Context): BookCredentials {
-    val cookieStore = OpenLibraryCookieStore(context)
+class OpenLibraryAuth(val context: Context): BookCredentials {
+    val cookieStore = OpenLibraryCookieStore()
     lateinit var ktorClient: HttpClient
+    private val tokenKey = EncryptedPreferences.stringKey("open_library_cookies")
+    private val userUrlKey = EncryptedPreferences.stringKey("open_library_user_url")
+    private val s3AccessKey = EncryptedPreferences.stringKey("open_library_s3_access")
+    private val s3SecretKey = EncryptedPreferences.stringKey("open_library_s3_secret")
+    val Context.cookies: EncryptedPreferences by EncryptedPreferences.create(
+        "open_library_cookie_store",
+        "open_library_keyset",
+        "android-keystore://open_library_auth_key",
+        ReplaceFileCorruptionHandler { emptyPreferences() }
+    )
 
     override suspend fun login(helper: AuthHelper): Boolean {
         return true
@@ -34,63 +48,69 @@ class OpenLibraryAuth(context: Context): BookCredentials {
     }
 
     override val authorizedFor: Int
-        get() = BookCredentials.AccessType.QUERY or BookCredentials.AccessType.SERIES
-}
+        get() = if (cookieStore.isAuthorized())
+            BookCredentials.AccessType.ALL_TYPES.mask
+        else
+            BookCredentials.AccessType.QUERY or BookCredentials.AccessType.SERIES
 
-class OpenLibraryCookieStore(val context: Context): CookiesStorage {
-    private val tokenKey = EncryptedPreferences.stringKey("open_library_cookies")
-    val Context.cookies: EncryptedPreferences by EncryptedPreferences.create(
-        "open_library_cookie_store",
-        "open_library_keyset",
-        "android-keystore://open_library_auth_key",
-        ReplaceFileCorruptionHandler { emptyPreferences() }
-    )
-    val serializer = ListSerializer(Cookie.serializer())
-    private val mutex = Mutex()
+    inner class OpenLibraryCookieStore: CookiesStorage {
+        private var cookieList: List<Cookie> = emptyList()
+        val serializer = ListSerializer(Cookie.serializer())
+        private val mutex = Mutex()
 
-    override suspend fun get(requestUrl: Url): List<Cookie> = mutex.withLock {
-        val allCookies =  context.cookies.get(tokenKey) ?: return emptyList()
+        init {
+            MainScope().launch {
+                mutex.withLock {
+                    cookieList = context.cookies.get(tokenKey)?.let { deserializeCookies(it) }.orEmpty()
+                }
+            }
+        }
 
-        // Deserialize stored string back into a List<Cookie>
-        deserializeCookies(allCookies)
-            .filter { cookie -> cookie.matches(requestUrl) }
-    }
+        val authorizedCookie: Cookie? = cookieList.firstOrNull {
+            it.isSessionCookie() && it.isNotExpired()
+        }
 
-    override suspend fun addCookie(requestUrl: Url, cookie: Cookie):Unit = mutex.withLock {
-        val domain = cookie.domain ?: requestUrl.host
-        val key = "cookies_$domain"
+        fun isAuthorized() : Boolean =  authorizedCookie != null
 
-        val existingCookies = context.cookies.get(tokenKey)
-            ?.let { deserializeCookies(it).toMutableList() }
-            .orEmpty()
-            .toMutableList()
+        override suspend fun get(requestUrl: Url): List<Cookie> = mutex.withLock {
+            cookieList.filter { it.matches(requestUrl) }
+        }
 
-        // Remove old cookie with same name and path if it exists
-        existingCookies.removeAll { it.name == cookie.name && it.path == cookie.path }
-        existingCookies.add(cookie)
+        override suspend fun addCookie(requestUrl: Url, cookie: Cookie):Unit = mutex.withLock {
+            val domain = cookie.domain ?: requestUrl.host
+            val key = "cookies_$domain"
 
-        // Serialize and save encrypted
-        context.cookies.edit {
-            it.put(tokenKey, serializeCookies(existingCookies))
+            // Remove old cookie with same name and path if it exists
+            val list = cookieList.toMutableList()
+            if (cookie.isSessionCookie())
+                list.removeAll { it.isSessionCookie() }
+            list.removeAll { it.name == cookie.name && it.path == cookie.path }
+            list.add(cookie)
+            cookieList = list
+
+            // Serialize and save encrypted
+            context.cookies.edit {
+                it.put(tokenKey, serializeCookies(cookieList))
+            }
+        }
+
+        override fun close() {
+            // Close resources if needed
+        }
+
+        private fun serializeCookies(cookies: List<Cookie>): String {
+            // Implement custom serialization (e.g., JSON via kotlinx.serialization)
+            return Json.encodeToString(serializer, cookies)
+        }
+
+        private fun deserializeCookies(raw: String): List<Cookie> {
+            // Implement custom deserialization
+            return Json.decodeFromString(serializer, raw)
         }
     }
 
-    override fun close() {
-        // Close resources if needed
+    companion object {
+        fun Cookie.isSessionCookie(): Boolean = name.startsWith("/people/")
+        fun Cookie.isNotExpired(): Boolean = expires.let { it != null && it > (GMTDate(null)) }
     }
-
-    private fun serializeCookies(cookies: List<Cookie>): String {
-        // Implement custom serialization (e.g., JSON via kotlinx.serialization)
-        return Json.encodeToString(serializer, cookies)
-    }
-
-    private fun deserializeCookies(raw: String): List<Cookie> {
-        // Implement custom deserialization
-        return Json.decodeFromString(serializer, raw)
-    }
-
-    //private fun Cookie.matches(requestUrl: Url): Boolean {
-    //    // Match domain and path rules per RFC 6265
-    //    return true
-    //}
 }
